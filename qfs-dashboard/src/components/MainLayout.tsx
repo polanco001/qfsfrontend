@@ -21,7 +21,7 @@ import { useApp } from '../context/AppContext';
 
 export function MainLayout() {
   const navigate = useNavigate();
-  const { user, fetchUser, notifications, clearAllNotifications, fetchLivePrices } = useApp();
+  const { user, fetchUser, notifications, markNotificationRead, clearAllNotifications, fetchLivePrices } = useApp();
   const [activeView, setActiveView] = useState('dashboard');
   const [isDarkMode, setIsDarkMode] = useState(() => {
     const saved = localStorage.getItem('theme');
@@ -64,8 +64,6 @@ export function MainLayout() {
     return () => clearInterval(interval);
   }, [fetchUser, fetchLivePrices]);
 
-  const unreadCount = notifications.filter(n => !n.read).length;
-
   const handleMenuItemClick = (item: string) => {
     if (item === 'card') setShowCardModal(true);
     else if (item === 'medbed') setShowMedbedModal(true);
@@ -81,7 +79,7 @@ export function MainLayout() {
     switch (activeView) {
       case 'dashboard': return <Dashboard />;
       case 'market': return <MarketPage />;
-      case 'kyc': return <KYCPage />;
+      case 'kyc': return <KYCPage embedded />;
       case 'news': return <CryptoNews />;
       case 'swap': return <SwapPage />;
       case 'transactions': return <TransactionHistoryPage />;
@@ -92,18 +90,18 @@ export function MainLayout() {
   };
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-slate-50 dark:bg-slate-950">
+    <div className="flex h-screen w-full overflow-hidden bg-bg text-ink">
       <SideMenu
         activeItem={activeView}
         onItemClick={handleMenuItemClick}
         isOpen={isMobileMenuOpen}
         onClose={() => setIsMobileMenuOpen(false)}
       />
-      <div className="flex flex-1 flex-col overflow-hidden">
+
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <Header
           isDarkMode={isDarkMode}
           toggleDarkMode={toggleDarkMode}
-          notificationCount={unreadCount}
           onNotificationClick={() => setShowNotifications(!showNotifications)}
           isMobileMenuOpen={isMobileMenuOpen}
           onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -114,12 +112,15 @@ export function MainLayout() {
             notifications={notifications}
             onClose={() => setShowNotifications(false)}
             onClearAll={() => clearAllNotifications()}
+            onMarkRead={markNotificationRead}
           />
         )}
 
-        <div className="flex-1 overflow-y-auto p-4 md:p-8">
-          {renderView()}
-        </div>
+        <main className="flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+            {renderView()}
+          </div>
+        </main>
       </div>
 
       <Modal isOpen={showCardModal} onClose={() => setShowCardModal(false)} title="Card Purchase">

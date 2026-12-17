@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, Copy, Check, RefreshCw, ShieldAlert, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Copy, Check, AlertTriangle, ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 const BIP39_WORDLIST = [
@@ -292,100 +292,99 @@ export function WalletBackupModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-bold">Wallet Backup</h3>
-        <button onClick={handleClose} className="p-1 rounded-full hover:bg-slate-100"><X size={18} /></button>
-      </div>
-
-      {/* Step 1: Generate */}
       {step === 'generate' && (
-        <div className="text-center py-6">
-          <div className="text-4xl mb-4">🛡️</div>
-          <p className="text-slate-700 dark:text-slate-300 mb-4">
-            Your recovery phrase is the only way to restore your wallet. Write it down and keep it safe.
+        <div className="space-y-4">
+          <p className="text-sm leading-relaxed text-muted">
+            Your recovery phrase is the only way to restore your wallet. Write it down and keep it somewhere safe.
           </p>
-          <button
-            onClick={generatePhrase}
-            className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold"
-          >
+          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 dark:border-amber-900/50 dark:bg-amber-950/30">
+            <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+              Never share your recovery phrase. Anyone who has it can access your funds.
+            </p>
+          </div>
+          <button onClick={generatePhrase} className="qfs-btn qfs-btn-primary w-full py-3">
             Generate 12-Word Phrase
+          </button>
+          <button onClick={handleClose} className="qfs-btn qfs-btn-ghost w-full">
+            Cancel
           </button>
         </div>
       )}
 
-      {/* Step 2: Reveal */}
       {step === 'reveal' && (
         <div className="space-y-4">
-          <p className="text-sm text-slate-500">Write these 12 words down in order. Never share them with anyone.</p>
-          <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3 flex items-start gap-2">
-            <ShieldAlert size={18} className="text-yellow-600 shrink-0 mt-0.5" />
-            <p className="text-xs text-yellow-700 dark:text-yellow-400">
-              Anyone with this phrase can access your funds. Store it offline (paper, metal) – not digitally.
+          <p className="text-sm leading-relaxed text-muted">
+            Write these 12 words down in order. Never share them with anyone.
+          </p>
+          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 dark:border-amber-900/50 dark:bg-amber-950/30">
+            <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+              Anyone with this phrase can access your funds. Store it offline — on paper or metal, not digitally.
             </p>
           </div>
-          <div className="grid grid-cols-3 gap-2 bg-slate-50 dark:bg-slate-900 rounded-lg p-4">
+          <div className="grid grid-cols-2 gap-2 rounded-xl border border-line bg-surface2 p-3 sm:grid-cols-3">
             {phrase.split(' ').map((word, i) => (
-              <div key={i} className="bg-white dark:bg-slate-800 rounded p-2 text-center">
-                <span className="text-xs text-slate-400">{i + 1}.</span>
-                <span className="block text-sm font-mono font-semibold">{word}</span>
+              <div key={i} className="flex items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-2">
+                <span className="w-4 text-right text-[11px] tabular-nums text-muted">{i + 1}</span>
+                <span className="text-sm font-medium text-ink">{word}</span>
               </div>
             ))}
           </div>
-          <div className="flex gap-2">
-            <button onClick={handleCopy} className="flex-1 py-2 bg-slate-100 dark:bg-slate-700 rounded-lg text-sm flex items-center justify-center gap-1">
-              {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy'}
+          <div className="flex gap-2.5">
+            <button onClick={handleCopy} className="qfs-btn qfs-btn-secondary flex-1">
+              {copied ? <Check size={15} /> : <Copy size={15} />}
+              {copied ? 'Copied' : 'Copy'}
             </button>
-            <button onClick={startVerification} className="flex-1 py-2 bg-blue-600 text-white rounded-lg text-sm">
+            <button onClick={startVerification} className="qfs-btn qfs-btn-primary flex-1">
               Continue
             </button>
           </div>
         </div>
       )}
 
-      {/* Step 3: Verify */}
       {step === 'verify' && (
         <div className="space-y-4">
-          <p className="text-sm text-slate-500">Confirm the following words to verify you saved them.</p>
-          <div className="space-y-3">
+          <p className="text-sm leading-relaxed text-muted">
+            Confirm the following words to verify you saved them correctly.
+          </p>
+          <div className="space-y-2.5">
             {verifyWords.map((w) => (
               <div key={w.index} className="flex items-center gap-3">
-                <span className="w-16 text-slate-400 text-sm font-medium">{w.index + 1}.</span>
+                <span className="w-7 text-right text-sm font-medium tabular-nums text-muted">{w.index + 1}.</span>
                 <input
                   type="text"
                   value={userInput[w.index] || ''}
                   onChange={(e) => setUserInput(prev => ({ ...prev, [w.index]: e.target.value }))}
                   placeholder="Enter word"
-                  className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+                  className="qfs-input flex-1"
                 />
               </div>
             ))}
           </div>
-          {error && <p className="text-red-500 text-sm">{error}</p>}
-          <div className="flex gap-2">
-            <button
-              onClick={() => setStep('reveal')}
-              className="flex-1 py-2 bg-slate-100 dark:bg-slate-700 rounded-lg text-sm flex items-center justify-center gap-1"
-            >
-              <ArrowLeft size={14} /> Back
+          {error && <p className="text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
+          <div className="flex gap-2.5">
+            <button onClick={() => { setStep('reveal'); setError(''); }} className="qfs-btn qfs-btn-secondary flex-1">
+              <ArrowLeft size={15} /> Back
             </button>
-            <button
-              onClick={handleVerify}
-              disabled={loading}
-              className="flex-1 py-2 bg-green-600 text-white rounded-lg text-sm flex items-center justify-center gap-1"
-            >
+            <button onClick={handleVerify} disabled={loading} className="qfs-btn qfs-btn-primary flex-1">
+              {loading ? <Loader2 size={15} className="animate-spin" /> : null}
               {loading ? 'Saving...' : 'Confirm & Save'}
             </button>
           </div>
         </div>
       )}
 
-      {/* Step 4: Saved */}
       {step === 'saved' && (
-        <div className="text-center py-6">
-          <div className="text-4xl mb-4">✅</div>
-          <p className="text-slate-700 dark:text-slate-300 mb-2">Your wallet backup is saved!</p>
-          <p className="text-sm text-slate-500 mb-4">Your 12-word phrase has been securely stored.</p>
-          <button onClick={onClose} className="w-full py-2 bg-blue-600 text-white rounded-lg">Close</button>
+        <div className="flex flex-col items-center py-6 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+            <CheckCircle2 size={22} />
+          </span>
+          <p className="mt-3 text-sm font-semibold text-ink">Your wallet backup is saved</p>
+          <p className="mt-1 text-xs text-muted">
+            Your 12-word phrase has been securely stored.
+          </p>
+          <button onClick={onClose} className="qfs-btn qfs-btn-primary mt-5 w-full">Close</button>
         </div>
       )}
     </div>

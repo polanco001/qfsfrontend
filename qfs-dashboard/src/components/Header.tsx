@@ -1,24 +1,24 @@
 import { useState, useEffect } from 'react';
-import { Sun, Moon, Bell, User, Eye, EyeOff } from 'lucide-react';
+import { Bell, Menu, Moon, Sun, User } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { UserProfileModal } from './UserProfileModal';
-import { VerifiedBadge } from './VerifiedBadge';
 
 interface HeaderProps {
   isDarkMode: boolean;
   toggleDarkMode: () => void;
-  notificationCount: number;
+  notificationCount?: number;
   onNotificationClick: () => void;
+  isMobileMenuOpen?: boolean;
+  onMobileMenuToggle?: () => void;
 }
 
 export function Header({
   isDarkMode,
   toggleDarkMode,
-  notificationCount,
   onNotificationClick,
+  onMobileMenuToggle,
 }: HeaderProps) {
   const { user, notifications, fetchNotifications } = useApp();
-  const [balanceVisible, setBalanceVisible] = useState(true);
   const [showProfileModal, setShowProfileModal] = useState(false);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -29,134 +29,41 @@ export function Header({
     return () => clearInterval(interval);
   }, []);
 
-  const getNotificationStyle = (message: string) => {
-    if (message.includes('KYC')) return { icon: '🛡️', color: 'text-purple-500' };
-    if (message.includes('payment') || message.includes('credited')) return { icon: '💰', color: 'text-green-500' };
-    if (message.includes('deducted')) return { icon: '🔻', color: 'text-red-500' };
-    if (message.includes('password')) return { icon: '🔑', color: 'text-amber-500' };
-    return { icon: '🔔', color: 'text-blue-500' };
-  };
+  const iconBtn =
+    'relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface text-muted transition-colors hover:bg-surface2 hover:text-ink';
 
   return (
     <>
-      <div
-        className={`border-b px-4 sm:px-8 py-4 relative ${
-          isDarkMode
-            ? 'bg-[#0B1120] border-slate-700/50'
-            : 'bg-white border-slate-200'
-        }`}
-      >
-        <div className="flex items-center justify-between gap-4">
-          <div className="ml-10">
-            <div
-              className={`rounded-xl px-5 py-3 flex items-center gap-4 backdrop-blur-md ${
-                isDarkMode
-                  ? 'bg-slate-800/60 border border-slate-700/50'
-                  : 'bg-white border border-slate-200 shadow-sm'
-              }`}
-            >
-              {/* Avatar */}
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold overflow-hidden flex-shrink-0">
-                {user?.avatar ? (
-                  <img src={user.avatar} alt="avatar" className="w-full h-full object-cover" />
-                ) : (
-                  user?.fullName?.[0] || 'U'
-                )}
-              </div>
+      <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+        {onMobileMenuToggle && (
+          <button onClick={onMobileMenuToggle} aria-label="Open menu" className={`${iconBtn} lg:hidden`}>
+            <Menu size={18} />
+          </button>
+        )}
 
-              <div>
-                {/* User's name shown prominently above the balance */}
-                <div
-                  className={`flex items-center gap-1.5 text-xs font-semibold mb-0.5 ${
-                    isDarkMode ? 'text-slate-300' : 'text-slate-600'
-                  }`}
-                >
-                  <span>👤 {user?.fullName || 'User'}</span>
-                  {user?.kycCompleted && (
-                    <VerifiedBadge size={14} showText={false} className="text-blue-400" />
-                  )}
-                </div>
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <button
+            onClick={toggleDarkMode}
+            aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            className={iconBtn}
+          >
+            {isDarkMode ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
 
-                <p
-                  className={`text-[10px] uppercase tracking-wider font-medium mb-1 ${
-                    isDarkMode ? 'text-slate-400' : 'text-slate-500'
-                  }`}
-                >
-                  Wallet Balance
-                </p>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`text-2xl md:text-3xl font-bold tracking-tight ${
-                      isDarkMode ? 'text-white' : 'text-slate-900'
-                    }`}
-                  >
-                    {balanceVisible
-                      ? `$${Number(user?.balance ?? 0).toLocaleString('en-US', {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}`
-                      : '••••••'}
-                  </span>
-                  <button
-                    onClick={() => setBalanceVisible(!balanceVisible)}
-                    className={`p-1 transition-colors ${
-                      isDarkMode
-                        ? 'text-slate-400 hover:text-white'
-                        : 'text-slate-400 hover:text-slate-600'
-                    }`}
-                  >
-                    {balanceVisible ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-                <p className={`text-xs mt-0.5 ${isDarkMode ? 'text-slate-400' : 'text-slate-500'}`}>
-                  +0.0% today
-                </p>
-              </div>
-            </div>
-          </div>
+          <button onClick={onNotificationClick} aria-label="Notifications" className={iconBtn}>
+            <Bell size={17} />
+            {unreadCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </button>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <button
-              onClick={toggleDarkMode}
-              className={`p-2.5 rounded-lg border transition-all ${
-                isDarkMode
-                  ? 'bg-slate-800/60 border-slate-700/50 text-slate-300 hover:text-white hover:border-slate-600'
-                  : 'bg-slate-100 border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300'
-              }`}
-            >
-              {isDarkMode ? <Sun size={18} className="text-amber-400" /> : <Moon size={18} />}
-            </button>
-
-            {/* Notification Bell */}
-            <button
-              onClick={onNotificationClick}
-              className={`relative p-2.5 rounded-lg border transition-all ${
-                isDarkMode
-                  ? 'bg-slate-800/60 border-slate-700/50 text-slate-300 hover:text-white hover:border-slate-600'
-                  : 'bg-slate-100 border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300'
-              }`}
-            >
-              <Bell size={18} />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center animate-pulse">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => setShowProfileModal(true)}
-              className={`p-2.5 rounded-lg border transition-all ${
-                isDarkMode
-                  ? 'bg-slate-800/60 border-slate-700/50 text-slate-300 hover:text-white hover:border-slate-600'
-                  : 'bg-slate-100 border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300'
-              }`}
-            >
-              <User size={18} />
-            </button>
-          </div>
+          <button onClick={() => setShowProfileModal(true)} aria-label="Open profile" className={iconBtn}>
+            <User size={17} />
+          </button>
         </div>
-      </div>
+      </header>
 
       <UserProfileModal isOpen={showProfileModal} onClose={() => setShowProfileModal(false)} />
     </>

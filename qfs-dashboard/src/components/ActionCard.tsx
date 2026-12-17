@@ -1,5 +1,3 @@
-import { DivideIcon as LucideIcon } from 'lucide-react';
-
 interface ActionCardProps {
   title: string;
   description: string;
@@ -8,26 +6,30 @@ interface ActionCardProps {
   onClick: () => void;
 }
 
-export default function ActionCard({ title, description, icon: Icon, color, onClick }: ActionCardProps) {
-  const colorClasses: Record<string, string> = {
-    green: 'bg-green-50 text-green-600 dark:bg-green-900/20 dark:text-green-400',
-    red: 'bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400',
-    blue: 'bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400',
-    purple: 'bg-purple-50 text-purple-600 dark:bg-purple-900/20 dark:text-purple-400',
-  };
+const TONES: Record<string, string> = {
+  green: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+  red: 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
+  blue: 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300',
+  purple: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+};
 
+export default function ActionCard({ title, description, icon: Icon, color, onClick }: ActionCardProps) {
   return (
     <button
       onClick={onClick}
-      className="flex flex-col items-center gap-3 p-4 md:p-6 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-lg transition-all text-left w-full"
+      className="group flex w-full flex-col items-start gap-3 rounded-2xl border border-line bg-surface p-4 text-left transition-all hover:border-blue-300 hover:shadow-sm dark:hover:border-blue-800"
     >
-      <div className={`p-3 rounded-lg ${colorClasses[color] || 'bg-slate-100 dark:bg-slate-700'}`}>
-        <Icon size={24} />
-      </div>
-      <div className="text-center">
-        <h4 className="text-slate-900 dark:text-white font-semibold text-sm md:text-base">{title}</h4>
-        <p className="text-slate-500 dark:text-slate-400 text-xs md:text-sm mt-1 line-clamp-2">{description}</p>
-      </div>
+      <span
+        className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+          TONES[color] || 'bg-surface2 text-ink'
+        }`}
+      >
+        <Icon size={19} />
+      </span>
+      <span className="block w-full">
+        <span className="block text-sm font-semibold text-ink">{title}</span>
+        <span className="mt-1 block text-xs leading-relaxed text-muted line-clamp-2">{description}</span>
+      </span>
     </button>
   );
 }

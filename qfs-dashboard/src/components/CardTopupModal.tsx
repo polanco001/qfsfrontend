@@ -329,92 +329,81 @@ export function CardTopupModal({ onClose }: CardTopupModalProps) {
   };
 
   if (step === 'payment') {
-    return <PaymentMethodModal onClose={onClose} onComplete={() => { alert(`${selected?.name} purchase submitted for ${cardholderName}!`); onClose(); }} />;
+    return <PaymentMethodModal onClose={onClose} onComplete={onClose} />;
   }
 
   return (
-    <div style={{ display:'flex', flexDirection:'column', gap:0, width:'100%', maxHeight:'80vh', overflowY:'auto', paddingBottom:20, color:'#111' }}>
+    <div className="space-y-4">
 
-      {/* Back button */}
       {step !== 'pick-type' && (
         <button
           onClick={() => {
             if (step === 'detail') { setSelectedId(null); setFlippedId(null); setCardholderName(''); setStep(cardType === 'medbed' ? 'pick-type' : 'pick-card'); }
             else if (step === 'pick-card') { setCardType(null); setStep('pick-type'); }
           }}
-          style={{ display:'flex', alignItems:'center', gap:6, background:'none', border:'none', color:'#111', fontSize:14, cursor:'pointer', padding:'0 0 12px', fontWeight:600 }}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-ink"
         >
-          <ArrowLeft size={16} /> Back
+          <ArrowLeft size={15} /> Back
         </button>
       )}
 
-      {/* STEP 1: Pick type */}
       {step === 'pick-type' && (
         <div>
-          <p style={{ textAlign:'center', fontSize:11, letterSpacing:'0.2em', color:'#333', marginBottom:20, textTransform:'uppercase', fontWeight:700 }}>Select a Card Type</p>
-          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
+          <h3 className="mb-4 text-center text-sm font-semibold text-ink">Select a card type</h3>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {[
-              { id:'qfs', label:'QFS Card', sub:'Silver / Gold / Trump', color:'#2563eb', bg:'rgba(37,99,235,0.05)', border:'rgba(37,99,235,0.3)', icon:<CreditCard size={28} color="#2563eb" /> },
-              { id:'medbed', label:'Medbed Card', sub:'Healing session credits', color:'#9333ea', bg:'rgba(147,51,234,0.05)', border:'rgba(147,51,234,0.3)', icon:<CreditCard size={28} color="#9333ea" /> },
+              { id: 'qfs', label: 'QFS Card', sub: 'Silver / Gold / Trump', tone: 'bg-blue-50 text-primary dark:bg-blue-950/50' },
+              { id: 'medbed', label: 'Medbed Card', sub: 'Healing session credits', tone: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400' },
             ].map(t => (
               <button
                 key={t.id}
                 onClick={() => { setCardType(t.id as any); setStep('pick-card'); }}
-                style={{
-                  padding:'24px 12px', borderRadius:20, border:`1.5px solid ${t.border}`,
-                  background:t.bg, cursor:'pointer', textAlign:'center',
-                  transition:'all 0.2s',
-                  display:'flex', flexDirection:'column', alignItems:'center', gap:10,
-                }}
+                className="qfs-card flex flex-col items-center gap-2.5 p-6 text-center transition-colors hover:border-primary"
               >
-                <div style={{ width:56, height:56, borderRadius:'50%', background:`${t.bg}`, display:'flex', alignItems:'center', justifyContent:'center' }}>
-                  {t.icon}
-                </div>
-                <div>
-                  <p style={{ color:'#111', fontWeight:700, fontSize:15, marginBottom:3 }}>{t.label}</p>
-                  <p style={{ color:'#555', fontSize:11 }}>{t.sub}</p>
-                </div>
+                <span className={`flex h-12 w-12 items-center justify-center rounded-full ${t.tone}`}>
+                  <CreditCard size={22} />
+                </span>
+                <span>
+                  <span className="block text-sm font-semibold text-ink">{t.label}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{t.sub}</span>
+                </span>
               </button>
             ))}
           </div>
         </div>
       )}
 
-      {/* STEP 2: Pick card (gallery) */}
       {step === 'pick-card' && (
         <div>
-          <p style={{ textAlign:'center', fontSize:11, letterSpacing:'0.2em', color:'#333', marginBottom:4, textTransform:'uppercase', fontWeight:700 }}>
+          <h3 className="text-center text-sm font-semibold text-ink">
             {cardType === 'qfs' ? 'Choose your QFS Card' : 'Medbed Card'}
-          </p>
-          <p style={{ textAlign:'center', fontSize:11, color:'#555', marginBottom:20 }}>Tap a card to flip · tap again to select</p>
+          </h3>
+          <p className="mb-4 mt-1 text-center text-xs text-muted">Tap a card to flip. Tap again to select.</p>
 
-          <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
+          <div className="space-y-4">
             {(cardType === 'qfs' ? qfsCards : [medbedCard]).map(card => (
-              <div key={card.id} style={{ borderRadius:22, border: selectedId===card.id ? '1.5px solid rgba(0,0,0,0.15)' : '1.5px solid rgba(0,0,0,0.06)', overflow:'hidden', background:'rgba(0,0,0,0.02)', transition:'border 0.2s' }}>
-                <div style={{ padding:'16px 16px 0' }}>
-                  <FlipCard
-                    front={card.front('')}
-                    back={card.back()}
-                    flipped={flippedId === card.id}
-                    onClick={() => setFlippedId(prev => prev === card.id ? null : card.id)}
-                  />
-                </div>
-                <div style={{ padding:'12px 16px 16px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:12 }}>
-                  <div style={{ minWidth:0 }}>
-                    <p style={{ color:'#111', fontWeight:700, fontSize:14, marginBottom:2 }}>{card.name}</p>
-                    <p style={{ color:'#555', fontSize:11 }}>{card.tag}</p>
+              <div
+                key={card.id}
+                className={`overflow-hidden rounded-2xl border bg-surface2 p-4 transition-colors ${
+                  selectedId === card.id ? 'border-primary' : 'border-line'
+                }`}
+              >
+                <FlipCard
+                  front={card.front('')}
+                  back={card.back()}
+                  flipped={flippedId === card.id}
+                  onClick={() => setFlippedId(prev => prev === card.id ? null : card.id)}
+                />
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink">{card.name}</p>
+                    <p className="mt-0.5 text-xs text-muted">{card.tag}</p>
                   </div>
                   <button
                     onClick={() => handleSelectCard(card.id)}
-                    style={{
-                      flexShrink:0, padding:'8px 16px', borderRadius:12,
-                      border:'1px solid #ccc', cursor:'pointer', fontWeight:700, fontSize:13,
-                      background:'#fff', color:'#111',
-                      transition:'all 0.2s',
-                      display:'flex', alignItems:'center', gap:6,
-                    }}
+                    className="qfs-btn qfs-btn-secondary shrink-0 !px-4 !py-2 text-xs"
                   >
-                    Select <ArrowLeft size={13} style={{ transform:'rotate(180deg)' }} />
+                    Select <ArrowLeft size={13} className="rotate-180" />
                   </button>
                 </div>
               </div>
@@ -423,76 +412,56 @@ export function CardTopupModal({ onClose }: CardTopupModalProps) {
         </div>
       )}
 
-      {/* STEP 3: Detail + cardholder name */}
       {step === 'detail' && selected && (
         <div>
-          <p style={{ textAlign:'center', fontSize:11, letterSpacing:'0.2em', color:'#333', marginBottom:16, textTransform:'uppercase', fontWeight:700 }}>Personalize your Card</p>
+          <h3 className="mb-4 text-center text-sm font-semibold text-ink">Personalize your card</h3>
 
-          <div style={{ marginBottom:16 }}>
+          <div className="mb-4">
             <FlipCard
               front={selected.front(cardholderName)}
               back={selected.back()}
               flipped={flippedId === selected.id}
               onClick={() => setFlippedId(prev => prev === selected.id ? null : selected.id)}
             />
-            <p style={{ textAlign:'center', fontSize:11, color:'#555', marginTop:8 }}>Tap card to flip</p>
+            <p className="mt-2 text-center text-xs text-muted">Tap card to flip</p>
           </div>
 
-          <div style={{ background:'rgba(0,0,0,0.02)', border:'1px solid rgba(0,0,0,0.08)', borderRadius:16, padding:'14px 16px', marginBottom:12 }}>
-            <p style={{ color:'#111', fontWeight:700, fontSize:15, marginBottom:3 }}>{selected.name}</p>
-            <p style={{ color:'#333', fontSize:12, lineHeight:1.5 }}>{selected.description}</p>
+          <div className="rounded-xl border border-line bg-surface2 p-4">
+            <p className="text-sm font-semibold text-ink">{selected.name}</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">{selected.description}</p>
           </div>
 
-          <div style={{ marginBottom:16, display:'flex', flexDirection:'column', gap:4 }}>
+          <div className="my-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {['Worldwide acceptance', 'Instant activation', 'Secure encrypted chip', '24/7 support access'].map(b => (
-              <div key={b} style={{ display:'flex', alignItems:'center', gap:8 }}>
-                <div style={{ width:16, height:16, borderRadius:'50%', background:'rgba(34,197,94,0.1)', border:'1px solid rgba(34,197,94,0.3)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
-                  <Check size={10} color="#16a34a" />
-                </div>
-                <span style={{ color:'#111', fontSize:12 }}>{b}</span>
+              <div key={b} className="flex items-center gap-2 text-xs text-muted">
+                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+                  <Check size={10} />
+                </span>
+                {b}
               </div>
             ))}
           </div>
 
-          <div style={{ marginBottom:14 }}>
-            <label style={{ display:'block', color:'#111', fontSize:12, fontWeight:700, marginBottom:6, letterSpacing:'0.08em', textTransform:'uppercase' }}>
-              Cardholder Name
-            </label>
+          <div className="mb-4">
+            <label htmlFor="card-topup-name" className="qfs-label">Cardholder name</label>
             <input
+              id="card-topup-name"
               type="text"
               value={cardholderName}
               onChange={e => setCardholderName(e.target.value.toUpperCase())}
               placeholder="JOHN DOE"
-              style={{
-                width:'100%', padding:'13px 16px', borderRadius:14,
-                background:'#fafafa', border:'1.5px solid #ccc',
-                color:'#111', fontSize:15, fontWeight:600, letterSpacing:'0.15em',
-                outline:'none', boxSizing:'border-box', caretColor:'#111',
-              }}
-              onFocus={e => (e.target.style.borderColor='#888')}
-              onBlur={e => (e.target.style.borderColor='#ccc')}
+              className="qfs-input uppercase tracking-wider"
             />
-            <p style={{ color:'#555', fontSize:11, marginTop:4 }}>This name will appear on your card</p>
+            <p className="mt-1.5 text-xs text-muted">This name will appear on your card.</p>
           </div>
 
           <button
             onClick={() => {
-              if (!cardholderName.trim()) { alert('Please enter the cardholder name'); return; }
+              if (!cardholderName.trim()) return;
               setStep('payment');
             }}
             disabled={!cardholderName.trim()}
-            style={{
-              width:'100%', padding:'14px 0', borderRadius:16, border:'none',
-              cursor: cardholderName.trim() ? 'pointer' : 'not-allowed',
-              fontWeight:800, fontSize:16, letterSpacing:'0.04em',
-              background: cardholderName.trim()
-                ? 'linear-gradient(135deg,#2563eb,#1d4ed8)'
-                : '#ccc',
-              color: '#fff',
-              boxShadow: cardholderName.trim() ? '0 8px 24px rgba(37,99,235,0.4)' : 'none',
-              transition:'all 0.3s',
-              marginTop: 4,
-            }}
+            className="qfs-btn qfs-btn-primary w-full py-3"
           >
             Purchase Now
           </button>

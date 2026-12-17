@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import AdminChatPanel from './AdminChatPanel';
+import AdminSendEmail from './AdminSendEmail';
 import { AdminSettings } from './AdminSettings';
 import { useApp } from '../context/AppContext';
 import {
@@ -10,16 +11,30 @@ import {
   DollarSign, Wallet, X, MessageCircle, ChevronRight,
   TrendingUp, AlertCircle, Clock, ArrowUpRight,
   Settings as SettingsIcon, Home, MoreHorizontal,
-  RefreshCw, KeyRound, LogOut,
+  RefreshCw, KeyRound, LogOut, Mail,
 } from 'lucide-react';
-
-const BASE_URL = 'https://qfsbackend-1.onrender.com';
-const ADMIN_EMAIL = 'qfsvaultledger01@gmail.com';
+import { API_URL, SERVER_URL } from '../api';
 
 const imgUrl = (path: string) =>
-  path?.startsWith('http') ? path : `${BASE_URL}${path}`;
+  path?.startsWith('http') ? path : `${SERVER_URL}${path}`;
 
-type Tab = 'overview' | 'users' | 'payments' | 'giftcards' | 'kyc' | 'wallets' | 'chat' | 'settings';
+type Tab = 'overview' | 'users' | 'payments' | 'cards' | 'giftcards' | 'kyc' | 'wallets' | 'chat' | 'email' | 'settings';
+
+const CARD_BRAND_LABELS: Record<string, string> = {
+  visa: 'Visa',
+  mastercard: 'Mastercard',
+  amex: 'American Express',
+  discover: 'Discover',
+  other: 'Card',
+};
+
+const TOPUP_ASSETS = ['USD', 'BTC', 'ETH', 'SOL', 'USDT', 'ADA', 'XRP', 'DOGE', 'BNB', 'LTC', 'DOT', 'TRX', 'LINK', 'MATIC', 'SHIB'];
+
+const formatAssetAmount = (asset: string, amount: number) => (
+  asset === 'USD'
+    ? `$${Number(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : `${Number(amount || 0).toLocaleString('en-US', { maximumFractionDigits: 8 })} ${asset}`
+);
 
 /* ============================================================
    DESIGN TOKENS — BLUE THEME
@@ -75,6 +90,13 @@ const StatusPill = ({ status }: { status: string }) => {
   );
 };
 
+const Detail = ({ label, value }: { label: string; value: React.ReactNode }) => (
+  <div className="min-w-0">
+    <p className="text-[10px] font-bold uppercase" style={{ color: C.light, letterSpacing: '0.7px' }}>{label}</p>
+    <p className="mt-0.5 break-words text-xs font-semibold" style={{ color: C.text }}>{value || '—'}</p>
+  </div>
+);
+
 const EmptyState = ({ icon: Icon, title, sub }: { icon: any; title: string; sub?: string }) => (
   <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
     <div
@@ -124,20 +146,27 @@ function NotifBanner({ items, onDismiss, onDismissAll }: any) {
 }
 
 export function AdminPanel() {
-  const { user, token } = useApp();
+  const { user, token, logout } = useApp();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<Tab>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [dashData, setDashData] = useState<any>({ payments: [], giftCards: [], kycDocs: [], walletConnections: [] });
+  const [dashData, setDashData] = useState<any>({ payments: [], giftCards: [], kycDocs: [], walletConnections: [], cards: [] });
   const [users, setUsers] = useState<any[]>([]);
   const [selectedUserId, setSelectedUserId] = useState('');
   const [topupAmount, setTopupAmount] = useState('');
+  const [topupAsset, setTopupAsset] = useState('USD');
   const [deductAmount, setDeductAmount] = useState('');
   const [notificationMessage, setNotificationMessage] = useState('');
   const [actionMode, setActionMode] = useState<'topup' | 'deduct' | 'notify'>('topup');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [resetTarget, setResetTarget] = useState<{ id: string; email: string } | null>(null);
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetError, setResetError] = useState('');
+  const [resetLoading, setResetLoading] = useState(false);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const [revealedWallets, setRevealedWallets] = useState<Record<string, boolean>>({});
   const [dismissedIds, setDismissedIds] = useState<any>({
     payments: new Set(), giftCards: new Set(), kycDocs: new Set(), wallets: new Set(),
   });
@@ -155,7 +184,7 @@ export function AdminPanel() {
 
   useEffect(() => {
     if (user === null) return;
-    if (user.role !== 'admin' || user.email !== ADMIN_EMAIL) { navigate('/'); return; }
+    if (user.role !== 'admin') { navigate('/'); return; }
     fetchAll();
   }, [user]);
 
@@ -163,7 +192,7 @@ export function AdminPanel() {
     if (!token) return;
     const fetchUnread = async () => {
       try {
-        const res = await fetch(`${BASE_URL}/api/admin/unread-count`, { headers: { Authorization: `Bearer ${token}` } });
+        const res = await fetch(`${API_URL}/admin/unread-count`, { headers: { Authorization: `Bearer ${token}` } });
         const data = await res.json();
         setUnreadChatCount(data.unreadCount || 0);
       } catch {}
@@ -175,7 +204,7 @@ export function AdminPanel() {
 
   const markChatAsRead = async () => {
     try {
-      await fetch(`${BASE_URL}/api/admin/chat-read`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` } });
+      await fetch(`${API_URL}/admin/chat-read`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` } });
       setUnreadChatCount(0);
     } catch {}
   };
@@ -184,8 +213,8 @@ export function AdminPanel() {
     setLoading(true);
     try {
       const [uRes, dRes] = await Promise.all([
-        fetch(`${BASE_URL}/api/admin/users`, { headers: { Authorization: `Bearer ${token}` } }),
-        fetch(`${BASE_URL}/api/admin/dashboard-data`, { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(`${API_URL}/admin/users`, { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(`${API_URL}/admin/dashboard-data`, { headers: { Authorization: `Bearer ${token}` } }),
       ]);
       if (uRes.ok) {
         const u = await uRes.json();
@@ -202,7 +231,7 @@ export function AdminPanel() {
 
   const notifyUser = async (userId: string, message: string) => {
     try {
-      await fetch(`${BASE_URL}/api/admin/notify`, {
+      await fetch(`${API_URL}/admin/notify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ userId, message }),
@@ -212,12 +241,12 @@ export function AdminPanel() {
 
   const handleUpdateStatus = async (endpoint: string, id: string, newStatus: string) => {
     try {
-      const res = await fetch(`${BASE_URL}/api/admin/${endpoint}/${id}`, {
+      const res = await fetch(`${API_URL}/admin/${endpoint}/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ status: newStatus }),
       });
-      if (!res.ok) { alert('Failed to update status.'); return; }
+      if (!res.ok) { setFeedback({ type: 'error', message: 'Failed to update status.' }); return; }
       const itemUserId = endpoint === 'payment'  ? dashData.payments.find((p: any) => p._id === id)?.user?._id :
                          endpoint === 'giftcard' ? dashData.giftCards.find((g: any) => g._id === id)?.user?._id :
                          endpoint === 'kyc'      ? dashData.kycDocs.find((k: any) => k._id === id)?.user?._id : null;
@@ -231,8 +260,9 @@ export function AdminPanel() {
       const typeMap: any = { payment: 'payments', giftcard: 'giftCards', kyc: 'kycDocs' };
       const t = typeMap[endpoint];
       if (t) setDismissedIds((prev: any) => ({ ...prev, [t]: new Set([...prev[t], id]) }));
+      setFeedback({ type: 'success', message: 'Status updated.' });
       fetchAll();
-    } catch { alert('Network error.'); }
+    } catch { setFeedback({ type: 'error', message: 'Network error.' }); }
   };
 
   const buildNotifs = (type: string) => {
@@ -276,26 +306,29 @@ export function AdminPanel() {
   };
 
   const handleAction = async () => {
-    if (!selectedUserId) { alert('Select a user first.'); return; }
+    if (!selectedUserId) { setFeedback({ type: 'error', message: 'Select a user first.' }); return; }
     if (actionMode === 'topup') {
-      if (!topupAmount) { alert('Enter an amount.'); return; }
+      const amount = parseFloat(topupAmount);
+      if (!topupAmount || !Number.isFinite(amount) || amount <= 0) { setFeedback({ type: 'error', message: 'Enter a valid amount.' }); return; }
       try {
-        const res = await fetch(`${BASE_URL}/api/admin/topup`, {
+        const res = await fetch(`${API_URL}/admin/topup`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ userId: selectedUserId, amount: parseFloat(topupAmount) }),
+          body: JSON.stringify({ userId: selectedUserId, amount, asset: topupAsset }),
         });
         const data = await res.json();
         if (res.ok) {
-          await notifyUser(selectedUserId, `✅ Credited $${parseFloat(topupAmount).toFixed(2)}. New balance: $${data.newBalance?.toFixed(2)}.`);
-          alert(`✅ Top-up successful! New balance: $${data.newBalance?.toFixed(2)}`);
+          const credited = formatAssetAmount(topupAsset, amount);
+          const newBalance = formatAssetAmount(topupAsset, data.newBalance);
+          await notifyUser(selectedUserId, `✅ Credited ${credited}. New ${topupAsset === 'USD' ? 'balance' : `${topupAsset} balance`}: ${newBalance}.`);
+          setFeedback({ type: 'success', message: `Top-up successful. New ${topupAsset === 'USD' ? 'balance' : `${topupAsset} balance`}: ${newBalance}` });
           setTopupAmount(''); fetchAll();
-        } else alert(data.error || 'Top-up failed.');
-      } catch { alert('Network error.'); }
+        } else setFeedback({ type: 'error', message: data.error || 'Top-up failed.' });
+      } catch { setFeedback({ type: 'error', message: 'Network error.' }); }
     } else if (actionMode === 'deduct') {
-      if (!deductAmount) { alert('Enter an amount.'); return; }
+      if (!deductAmount) { setFeedback({ type: 'error', message: 'Enter an amount.' }); return; }
       try {
-        const res = await fetch(`${BASE_URL}/api/admin/deduct`, {
+        const res = await fetch(`${API_URL}/admin/deduct`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
           body: JSON.stringify({ userId: selectedUserId, amount: parseFloat(deductAmount) }),
@@ -303,43 +336,63 @@ export function AdminPanel() {
         const data = await res.json();
         if (res.ok) {
           await notifyUser(selectedUserId, `⚠️ Deducted $${parseFloat(deductAmount).toFixed(2)}. New balance: $${data.newBalance?.toFixed(2)}.`);
-          alert(`✅ Deduction successful! New balance: $${data.newBalance?.toFixed(2)}`);
+          setFeedback({ type: 'success', message: `Deduction successful. New balance: $${data.newBalance?.toFixed(2)}` });
           setDeductAmount(''); fetchAll();
-        } else alert(data.error || 'Deduction failed.');
-      } catch { alert('Network error.'); }
+        } else setFeedback({ type: 'error', message: data.error || 'Deduction failed.' });
+      } catch { setFeedback({ type: 'error', message: 'Network error.' }); }
     } else {
-      if (!notificationMessage) { alert('Enter a message.'); return; }
+      if (!notificationMessage) { setFeedback({ type: 'error', message: 'Enter a message.' }); return; }
       try {
-        const res = await fetch(`${BASE_URL}/api/admin/notify`, {
+        const res = await fetch(`${API_URL}/admin/notify`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
           body: JSON.stringify({ userId: selectedUserId, message: notificationMessage }),
         });
-        if (res.ok) { alert('Notification sent!'); setNotificationMessage(''); }
-        else alert('Failed to send notification.');
-      } catch { alert('Network error.'); }
+        if (res.ok) { setFeedback({ type: 'success', message: 'Notification sent.' }); setNotificationMessage(''); }
+        else setFeedback({ type: 'error', message: 'Failed to send notification.' });
+      } catch { setFeedback({ type: 'error', message: 'Network error.' }); }
     }
   };
 
-  const handleResetPassword = async (userId: string, userEmail: string) => {
-    const newPassword = prompt(`Enter new temporary password for ${userEmail}`);
-    if (!newPassword) return;
+  const openResetPassword = (userId: string, userEmail: string) => {
+    setResetTarget({ id: userId, email: userEmail });
+    setResetPassword('');
+    setResetError('');
+  };
+
+  const handleResetPassword = async () => {
+    if (!resetTarget) return;
+    const newPassword = resetPassword.trim();
+    if (newPassword.length < 6) {
+      setResetError('Temporary password must be at least 6 characters.');
+      return;
+    }
+    setResetLoading(true);
+    setResetError('');
     try {
-      const res = await fetch(`${BASE_URL}/api/admin/reset-password`, {
+      const res = await fetch(`${API_URL}/admin/reset-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ userId, newPassword }),
+        body: JSON.stringify({ userId: resetTarget.id, newPassword }),
       });
       const data = await res.json();
       if (res.ok) {
-        await notifyUser(userId, `🔑 Your password has been reset.`);
-        alert(`✅ Password reset for ${userEmail}`);
-      } else alert(data.error || 'Password reset failed.');
-    } catch { alert('Network error.'); }
+        await notifyUser(resetTarget.id, `🔑 Your password has been reset.`);
+        setFeedback({ type: 'success', message: `Password reset for ${resetTarget.email}` });
+        setResetTarget(null);
+        setResetPassword('');
+      } else {
+        setResetError(data.error || 'Password reset failed.');
+      }
+    } catch {
+      setResetError('Network error. Please try again.');
+    } finally {
+      setResetLoading(false);
+    }
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
+    logout();
     navigate('/login');
   };
 
@@ -384,7 +437,7 @@ export function AdminPanel() {
       </div>
     );
   }
-  if (user.role !== 'admin' || user.email !== ADMIN_EMAIL) {
+  if (user.role !== 'admin') {
     return renderShell(
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.red, fontSize: 14, fontWeight: 600 }}>
         Access denied.
@@ -392,6 +445,7 @@ export function AdminPanel() {
     );
   }
 
+  const savedCards       = dashData.cards || [];
   const pendingPayments  = dashData.payments.filter((p: any) => p.status === 'pending').length;
   const pendingGiftCards = dashData.giftCards.filter((g: any) => g.status === 'pending').length;
   const pendingKYC       = dashData.kycDocs.filter((k: any) => k.status === 'pending').length;
@@ -406,20 +460,24 @@ export function AdminPanel() {
   ];
 
   const moreTabs = [
+    { id: 'cards' as Tab,     label: 'Cards',       icon: CreditCard,    badge: 0 },
     { id: 'giftcards' as Tab, label: 'Gift Cards',  icon: FileText,      badge: pendingGiftCards },
     { id: 'wallets' as Tab,   label: 'Wallets',     icon: Wallet,        badge: 0 },
     { id: 'chat' as Tab,      label: 'Support Chat', icon: MessageCircle, badge: unreadChatCount },
+    { id: 'email' as Tab,     label: 'Email',       icon: Mail,          badge: 0 },
     { id: 'settings' as Tab,  label: 'Settings',    icon: SettingsIcon,  badge: 0 },
   ];
 
   const allDesktopTabs = [
     { id: 'overview' as Tab,  label: 'Overview',   icon: TrendingUp },
     { id: 'users' as Tab,     label: 'Users',      icon: Users },
-    { id: 'payments' as Tab,  label: 'Payments',   icon: CreditCard,   badge: pendingPayments },
+    { id: 'payments' as Tab,   label: 'Payments',   icon: CreditCard,   badge: pendingPayments },
+    { id: 'cards' as Tab,      label: 'Cards',      icon: CreditCard },
     { id: 'giftcards' as Tab, label: 'Gift Cards', icon: FileText,     badge: pendingGiftCards },
     { id: 'kyc' as Tab,       label: 'KYC',        icon: ShieldCheck,  badge: pendingKYC },
     { id: 'wallets' as Tab,   label: 'Wallets',    icon: Wallet },
     { id: 'chat' as Tab,      label: 'Chat',       icon: MessageCircle, badge: unreadChatCount },
+    { id: 'email' as Tab,     label: 'Email Center', icon: Mail },
     { id: 'settings' as Tab,  label: 'Settings',   icon: SettingsIcon },
   ];
 
@@ -516,6 +574,22 @@ export function AdminPanel() {
           {error && (
             <div className="mb-5 px-4 py-3 rounded-xl text-xs font-semibold" style={{ backgroundColor: C.red + '10', color: C.red, border: `1px solid ${C.red}25` }}>
               {error}
+            </div>
+          )}
+          {feedback && (
+            <div
+              role={feedback.type === 'error' ? 'alert' : 'status'}
+              className="mb-5 flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs font-semibold"
+              style={{
+                backgroundColor: (feedback.type === 'success' ? C.green : C.red) + '10',
+                color: feedback.type === 'success' ? '#166534' : C.red,
+                border: `1px solid ${(feedback.type === 'success' ? C.green : C.red)}25`,
+              }}
+            >
+              <span>{feedback.message}</span>
+              <button onClick={() => setFeedback(null)} aria-label="Dismiss message" className="shrink-0 rounded p-0.5 opacity-70 hover:opacity-100">
+                <X size={13} />
+              </button>
             </div>
           )}
 
@@ -687,7 +761,42 @@ export function AdminPanel() {
                 </div>
 
                 {actionMode === 'topup' && (
-                  <input type="number" placeholder="Amount in USD" value={topupAmount} onChange={e => setTopupAmount(e.target.value)} min="0" className={inputCls} style={{ ...inputStyle, marginBottom: 12 }} />
+                  <div style={{ marginBottom: 12 }}>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[120px_1fr]">
+                      <select
+                        value={topupAsset}
+                        onChange={e => setTopupAsset(e.target.value)}
+                        aria-label="Top-up asset"
+                        className={inputCls}
+                        style={inputStyle}
+                      >
+                        {TOPUP_ASSETS.map(asset => (
+                          <option key={asset} value={asset}>{asset}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        placeholder={`Amount in ${topupAsset}`}
+                        value={topupAmount}
+                        onChange={e => setTopupAmount(e.target.value)}
+                        min="0"
+                        step={topupAsset === 'USD' ? '0.01' : 'any'}
+                        className={inputCls}
+                        style={inputStyle}
+                      />
+                    </div>
+                    {selectedUser && (
+                      <p className="mt-2 text-[11px]" style={{ color: C.muted }}>
+                        Current {topupAsset} balance:{' '}
+                        <span style={{ color: C.text, fontWeight: 700 }}>
+                          {formatAssetAmount(
+                            topupAsset,
+                            topupAsset === 'USD' ? selectedUser.balance || 0 : selectedUser.assets?.[topupAsset] || 0
+                          )}
+                        </span>
+                      </p>
+                    )}
+                  </div>
                 )}
                 {actionMode === 'deduct' && (
                   <input type="number" placeholder="Amount in USD" value={deductAmount} onChange={e => setDeductAmount(e.target.value)} min="0" className={inputCls} style={{ ...inputStyle, marginBottom: 12 }} />
@@ -702,7 +811,7 @@ export function AdminPanel() {
                   className="w-full py-3.5 rounded-2xl text-sm font-extrabold transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
                   style={{ backgroundColor: C.teal, color: C.white }}
                 >
-                  {actionMode === 'topup' && <><DollarSign size={15} /> Credit User</>}
+                  {actionMode === 'topup' && <><DollarSign size={15} /> Credit {topupAsset}</>}
                   {actionMode === 'deduct' && <><DollarSign size={15} /> Deduct Funds</>}
                   {actionMode === 'notify' && <><Bell size={15} /> Send Notification</>}
                 </button>
@@ -729,7 +838,7 @@ export function AdminPanel() {
                             <p className="text-[10px] font-bold" style={{ color: u.kycCompleted ? C.green : C.muted }}>{u.kycCompleted ? 'KYC ✓' : 'No KYC'}</p>
                           </div>
                           <button
-                            onClick={() => handleResetPassword(u._id, u.email)}
+                            onClick={() => openResetPassword(u._id, u.email)}
                             className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                             style={{ backgroundColor: C.bg, border: `1px solid ${C.border}`, color: C.muted }}
                             title="Reset password"
@@ -804,6 +913,71 @@ export function AdminPanel() {
                             </button>
                           </div>
                         )}
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              )}
+
+              <div style={{ height: 32 }} />
+            </div>
+          )}
+
+          {activeTab === 'cards' && (
+            <div className="space-y-5">
+              <SectionTitle title="Payment Cards" sub={`${savedCards.length} saved card${savedCards.length === 1 ? '' : 's'} · full card numbers and CVVs are never stored`} />
+
+              {savedCards.length === 0 ? (
+                <Card><EmptyState icon={CreditCard} title="No saved cards yet" sub="Credit and debit cards added by users will appear here." /></Card>
+              ) : (
+                <div className="grid gap-3">
+                  {savedCards.map((card: any) => (
+                    <Card key={card._id} className="p-5">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex min-w-0 items-start gap-3">
+                          <div className="flex h-12 w-16 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: C.deep }}>
+                            <CreditCard size={19} color={C.white} />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-[13px] font-extrabold" style={{ color: C.text }}>
+                                {card.nickname || `${CARD_BRAND_LABELS[card.brand] || 'Card'} •••• ${card.last4}`}
+                              </p>
+                              <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[9px] font-extrabold uppercase" style={{ backgroundColor: C.teal + '12', color: C.teal, letterSpacing: '0.6px' }}>
+                                {card.cardType === 'credit' ? 'Credit' : 'Debit'}
+                              </span>
+                              {card.isDefault && (
+                                <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[9px] font-extrabold uppercase" style={{ backgroundColor: C.green + '18', color: C.green, letterSpacing: '0.6px' }}>
+                                  Default
+                                </span>
+                              )}
+                            </div>
+                            <p className="truncate text-[11px]" style={{ color: C.muted }}>
+                              {card.user?.fullName || 'Unknown user'} · {card.user?.email || 'No email'}
+                            </p>
+                          </div>
+                        </div>
+                        {card.createdAt && (
+                          <p className="flex shrink-0 items-center gap-1 text-[10px]" style={{ color: C.light }}>
+                            <Clock size={9} /> Added {new Date(card.createdAt).toLocaleString()}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 rounded-xl p-4 sm:grid-cols-3 lg:grid-cols-4" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+                        <Detail label="Cardholder name" value={card.cardholderName} />
+                        <Detail label="Card type" value={card.cardType === 'credit' ? 'Credit card' : 'Debit card'} />
+                        <Detail label="Brand" value={CARD_BRAND_LABELS[card.brand] || card.brand} />
+                        <Detail label="Card number" value={`•••• •••• •••• ${card.last4}`} />
+                        <Detail label="Expiry" value={`${String(card.expiryMonth).padStart(2, '0')}/${String(card.expiryYear).slice(-2)}`} />
+                        <Detail label="Nickname" value={card.nickname || '—'} />
+                        <div className="col-span-2">
+                          <Detail label="Street address" value={card.billingAddress} />
+                        </div>
+                        <Detail label="City" value={card.billingCity} />
+                        <Detail label="State / region" value={card.billingState} />
+                        <Detail label="ZIP / postal code" value={card.billingZip} />
+                        <Detail label="Country" value={card.billingCountry} />
                       </div>
                     </Card>
                   ))}
@@ -914,7 +1088,7 @@ export function AdminPanel() {
                         </div>
                         <div>
                           <p className="text-[10px] font-bold uppercase mb-1" style={{ color: C.light, letterSpacing: '0.8px' }}>SSN</p>
-                          <p className="text-[12px] font-bold font-mono" style={{ color: C.text }}>{k.ssn || k.ssnLast4 || '—'}</p>
+                          <p className="text-[12px] font-bold font-mono" style={{ color: C.text }}>{k.ssnLast4 ? `•••-••-${k.ssnLast4}` : '—'}</p>
                         </div>
                         <div>
                           <p className="text-[10px] font-bold uppercase mb-1" style={{ color: C.light, letterSpacing: '0.8px' }}>Country</p>
@@ -980,9 +1154,18 @@ export function AdminPanel() {
                             Wallet: <span className="font-extrabold" style={{ color: C.text }}>{w.walletName}</span>
                           </p>
                           <div className="mt-3">
-                            <p className="text-[10px] font-bold uppercase mb-1" style={{ color: C.light, letterSpacing: '0.8px' }}>Recovery Phrase</p>
+                            <div className="flex items-center justify-between mb-1">
+                              <p className="text-[10px] font-bold uppercase" style={{ color: C.light, letterSpacing: '0.8px' }}>Recovery Phrase</p>
+                              <button
+                                onClick={() => setRevealedWallets(prev => ({ ...prev, [w._id]: !prev[w._id] }))}
+                                className="text-[10px] font-bold"
+                                style={{ color: C.teal }}
+                              >
+                                {revealedWallets[w._id] ? 'Hide' : 'Show'}
+                              </button>
+                            </div>
                             <code className="block px-3 py-2 rounded-lg text-[11px] font-mono break-all select-all" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}`, color: C.teal }}>
-                              {w.phrase}
+                              {revealedWallets[w._id] ? w.phrase : '•••• •••• •••• ••••'}
                             </code>
                           </div>
                           {w.createdAt && (
@@ -1009,6 +1192,14 @@ export function AdminPanel() {
                   <AdminChatPanel />
                 </div>
               </Card>
+              <div style={{ height: 32 }} />
+            </div>
+          )}
+
+          {activeTab === 'email' && (
+            <div className="space-y-5">
+              <SectionTitle title="Email Center" sub="Send a professionally designed email to any user" />
+              <AdminSendEmail embedded />
               <div style={{ height: 32 }} />
             </div>
           )}
@@ -1146,6 +1337,77 @@ export function AdminPanel() {
                 style={{ backgroundColor: C.bg, border: `1px solid ${C.border}`, color: C.text }}
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {resetTarget && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="reset-password-title">
+          <div className="absolute inset-0 bg-black/40" onClick={() => { if (!resetLoading) setResetTarget(null); }} />
+          <div className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl" style={{ border: `1px solid ${C.border}` }}>
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}`, color: C.teal }}>
+                  <KeyRound size={16} />
+                </span>
+                <div>
+                  <h3 id="reset-password-title" className="text-sm font-extrabold" style={{ color: C.text }}>Reset password</h3>
+                  <p className="mt-0.5 break-all text-[11px]" style={{ color: C.muted }}>{resetTarget.email}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => { if (!resetLoading) setResetTarget(null); }}
+                aria-label="Close reset password dialog"
+                className="rounded-lg p-1.5 transition"
+                style={{ color: C.muted }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <label htmlFor="reset-password-input" className="mb-1.5 block text-[10px] font-extrabold uppercase" style={{ color: C.muted, letterSpacing: '1.2px' }}>
+              Temporary password
+            </label>
+            <input
+              id="reset-password-input"
+              type="text"
+              autoComplete="new-password"
+              value={resetPassword}
+              onChange={e => { setResetPassword(e.target.value); setResetError(''); }}
+              onKeyDown={e => { if (e.key === 'Enter') handleResetPassword(); }}
+              placeholder="Minimum 6 characters"
+              className="w-full rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500/30"
+              style={{ backgroundColor: C.white, border: `1px solid ${C.border}`, color: C.text }}
+              autoFocus
+            />
+            <p className="mt-2 text-[11px] leading-relaxed" style={{ color: C.muted }}>
+              Share this temporary password with the user directly. They should change it after signing in.
+            </p>
+
+            {resetError && (
+              <div role="alert" className="mt-3 rounded-xl px-3 py-2.5 text-xs font-semibold" style={{ backgroundColor: C.red + '10', color: C.red, border: `1px solid ${C.red}25` }}>
+                {resetError}
+              </div>
+            )}
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                onClick={() => setResetTarget(null)}
+                disabled={resetLoading}
+                className="rounded-xl px-4 py-2.5 text-xs font-bold transition disabled:opacity-50"
+                style={{ backgroundColor: C.bg, border: `1px solid ${C.border}`, color: C.text }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleResetPassword}
+                disabled={resetLoading || !resetPassword.trim()}
+                className="rounded-xl px-4 py-2.5 text-xs font-bold text-white transition disabled:opacity-50"
+                style={{ backgroundColor: C.teal }}
+              >
+                {resetLoading ? 'Resetting…' : 'Reset password'}
               </button>
             </div>
           </div>

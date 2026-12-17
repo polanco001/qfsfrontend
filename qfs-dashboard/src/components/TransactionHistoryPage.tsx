@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { TrendingUp, TrendingDown, RefreshCw, ArrowLeftRight, Wallet, CreditCard, Gift, FileText, Search, ArrowDownToLine, ArrowUpFromLine, Lock, Unlock } from 'lucide-react';
+import {
+  TrendingUp, TrendingDown, RefreshCw, ArrowLeftRight, Wallet, CreditCard,
+  Gift, FileText, Search, ArrowDownToLine, ArrowUpFromLine, Lock, Unlock
+} from 'lucide-react';
 
 interface Transaction {
   _id: string;
@@ -10,6 +13,33 @@ interface Transaction {
   details?: string;
   timestamp: string;
 }
+
+const TABS = [
+  { id: 'all', label: 'All' },
+  { id: 'topup', label: 'Top up' },
+  { id: 'withdraw', label: 'Withdraw' },
+  { id: 'buy', label: 'Buy' },
+  { id: 'sell', label: 'Sell' },
+  { id: 'swap', label: 'Swap' },
+  { id: 'stake', label: 'Stake' },
+  { id: 'unstake', label: 'Unstake' },
+  { id: 'card', label: 'Card' },
+  { id: 'medbed', label: 'Medbed' },
+  { id: 'giftcard', label: 'Giftcard' },
+];
+
+const TYPE_LABELS: Record<string, string> = {
+  topup: 'Top Up',
+  withdraw: 'Withdrawal',
+  buy: 'Crypto Purchase',
+  sell: 'Crypto Sale',
+  swap: 'Token Swap',
+  stake: 'Stake',
+  unstake: 'Unstake',
+  card: 'Card Purchase',
+  medbed: 'Medbed Session',
+  giftcard: 'Gift Card Redeem',
+};
 
 export function TransactionHistoryPage() {
   const { transactions, fetchTransactions } = useApp();
@@ -31,40 +61,39 @@ export function TransactionHistoryPage() {
   });
 
   const getAmountDisplay = (tx: Transaction) => {
-    if (tx.type === 'topup' || tx.type === 'sell' || tx.type === 'unstake') return { sign: '+', color: 'text-green-500' };
-    if (tx.type === 'withdraw' || tx.type === 'buy' || tx.type === 'card' || tx.type === 'medbed' || tx.type === 'giftcard' || tx.type === 'stake') return { sign: '-', color: 'text-red-500' };
-    return { sign: '', color: 'text-slate-500' };
+    if (tx.type === 'topup' || tx.type === 'sell' || tx.type === 'unstake') {
+      return { sign: '+', color: 'text-emerald-600 dark:text-emerald-400' };
+    }
+    if (tx.type === 'withdraw' || tx.type === 'buy' || tx.type === 'card' || tx.type === 'medbed' || tx.type === 'giftcard' || tx.type === 'stake') {
+      return { sign: '-', color: 'text-red-600 dark:text-red-400' };
+    }
+    return { sign: '', color: 'text-muted' };
   };
 
   const getIcon = (type: string) => {
     switch (type) {
-      case 'topup': return <ArrowDownToLine size={20} className="text-green-500" />;
-      case 'withdraw': return <ArrowUpFromLine size={20} className="text-red-500" />;
-      case 'buy': return <TrendingUp size={20} className="text-green-500" />;
-      case 'sell': return <TrendingDown size={20} className="text-red-500" />;
-      case 'swap': return <ArrowLeftRight size={20} className="text-blue-500" />;
-      case 'card': return <CreditCard size={20} className="text-purple-500" />;
-      case 'medbed': return <Wallet size={20} className="text-teal-500" />;
-      case 'giftcard': return <Gift size={20} className="text-amber-500" />;
-      case 'stake': return <Lock size={20} className="text-blue-500" />;
-      case 'unstake': return <Unlock size={20} className="text-green-500" />;
-      default: return <FileText size={20} className="text-slate-500" />;
+      case 'topup': return <ArrowDownToLine size={17} />;
+      case 'withdraw': return <ArrowUpFromLine size={17} />;
+      case 'buy': return <TrendingUp size={17} />;
+      case 'sell': return <TrendingDown size={17} />;
+      case 'swap': return <ArrowLeftRight size={17} />;
+      case 'card': return <CreditCard size={17} />;
+      case 'medbed': return <Wallet size={17} />;
+      case 'giftcard': return <Gift size={17} />;
+      case 'stake': return <Lock size={17} />;
+      case 'unstake': return <Unlock size={17} />;
+      default: return <FileText size={17} />;
     }
   };
 
-  const tabs = [
-    { id: 'all', label: 'All' },
-    { id: 'topup', label: 'Top Up' },
-    { id: 'withdraw', label: 'Withdraw' },
-    { id: 'buy', label: 'Buy' },
-    { id: 'sell', label: 'Sell' },
-    { id: 'swap', label: 'Swap' },
-    { id: 'stake', label: 'Stake' },
-    { id: 'unstake', label: 'Unstake' },
-    { id: 'card', label: 'Card' },
-    { id: 'medbed', label: 'Medbed' },
-    { id: 'giftcard', label: 'Giftcard' },
-  ];
+  const getDetailsDisplay = (tx: Transaction) => {
+    const details = tx.details || '';
+    if (tx.type === 'topup') {
+      if (/^Admin top-up via panel/i.test(details)) return 'Account top-up completed';
+      if (/^Admin top-up of\s+/i.test(details)) return details.replace(/^Admin top-up of\s+(.+?)\s+via panel/i, 'Top-up of $1 completed');
+    }
+    return details;
+  };
 
   const handleRefresh = async () => {
     setLoading(true);
@@ -73,63 +102,82 @@ export function TransactionHistoryPage() {
   };
 
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
+    <div>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Transaction History</h2>
-          <p className="text-sm text-slate-500">All your transactions with date & time</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">Transactions</h1>
+          <p className="mt-1 text-sm text-muted">Every movement on your account, with date and time.</p>
         </div>
-        <button onClick={handleRefresh} disabled={loading} className="flex items-center gap-2 px-4 py-2 bg-slate-100 dark:bg-slate-800 rounded-lg text-sm hover:bg-slate-200">
-          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> {loading ? 'Loading...' : 'Refresh'}
+        <button onClick={handleRefresh} disabled={loading} className="qfs-btn qfs-btn-secondary !py-2">
+          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+          {loading ? 'Loading...' : 'Refresh'}
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-2 mb-4">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setFilter(tab.id as any)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-              filter === tab.id ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <div className="qfs-card mb-4 p-4 sm:p-5">
+        <div className="flex flex-wrap gap-1.5">
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setFilter(tab.id as typeof filter)}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                filter === tab.id
+                  ? 'bg-primary text-white dark:text-[#0a0b0d]'
+                  : 'bg-surface2 text-muted hover:text-ink'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
-      <div className="relative mb-4">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search transactions..." className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+        <div className="relative mt-4">
+          <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search transactions..."
+            className="qfs-input !pl-10"
+          />
+        </div>
       </div>
 
       {filteredTransactions.length === 0 ? (
-        <div className="text-center py-12">
-          <p className="text-slate-500">No transactions found</p>
+        <div className="qfs-card flex flex-col items-center px-6 py-14 text-center">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface2 text-muted">
+            <FileText size={19} />
+          </span>
+          <p className="mt-3 text-sm font-medium text-ink">No transactions found</p>
+          <p className="mt-1 text-xs text-muted">Try a different filter or search term.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="qfs-card divide-y divide-line overflow-hidden">
           {filteredTransactions.map((tx) => {
             const amountDisplay = getAmountDisplay(tx);
+            const isCryptoTopup = tx.type === 'topup' && tx.currency && tx.currency !== 'USD';
+            const detailsDisplay = getDetailsDisplay(tx);
             return (
-              <div key={tx._id} className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center">
-                      {getIcon(tx.type)}
-                    </div>
-                    <div>
-                      <p className="font-semibold capitalize text-slate-900">
-                        {tx.type === 'topup' ? 'Top Up' : tx.type === 'withdraw' ? 'Withdrawal' : tx.type === 'buy' ? 'Crypto Purchase' : tx.type === 'sell' ? 'Crypto Sale' : tx.type === 'swap' ? 'Token Swap' : tx.type === 'stake' ? 'Stake' : tx.type === 'unstake' ? 'Unstake' : tx.type === 'card' ? 'Card Purchase' : tx.type === 'medbed' ? 'Medbed Session' : tx.type === 'giftcard' ? 'Gift Card Redeem' : tx.type}
-                      </p>
-                      {tx.details && <p className="text-sm text-slate-500">{tx.details}</p>}
-                      {tx.currency && <p className="text-xs text-slate-400">Currency: {tx.currency}</p>}
-                    </div>
+              <div key={tx._id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:flex-nowrap sm:px-5">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface2 text-muted">
+                    {getIcon(tx.type)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink">
+                      {TYPE_LABELS[tx.type] || tx.type}
+                    </p>
+                    {detailsDisplay && <p className="mt-0.5 break-words text-xs text-muted">{detailsDisplay}</p>}
+                    {tx.currency && <p className="mt-0.5 text-[11px] text-muted">Currency: {tx.currency}</p>}
                   </div>
-                  <div className="text-right">
-                    <p className={`font-bold ${amountDisplay.color}`}>{amountDisplay.sign} ${tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                    <p className="text-xs text-slate-400 mt-1">{new Date(tx.timestamp).toLocaleString()}</p>
-                  </div>
+                </div>
+                <div className="ml-12 text-left sm:ml-0 sm:text-right">
+                  <p className={`text-sm font-semibold tabular-nums ${amountDisplay.color}`}>
+                    {isCryptoTopup
+                      ? `${amountDisplay.sign}${tx.amount.toLocaleString('en-US', { maximumFractionDigits: 8 })} ${tx.currency}`
+                      : `${amountDisplay.sign}$${tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted">{new Date(tx.timestamp).toLocaleString()}</p>
                 </div>
               </div>
             );

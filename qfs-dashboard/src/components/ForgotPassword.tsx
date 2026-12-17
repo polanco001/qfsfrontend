@@ -1,7 +1,13 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { Loader2, ArrowLeft } from 'lucide-react';
+import { API_URL } from '../api';
+import { AuthLayout } from './AuthLayout';
+import { FormAlert } from './FormAlert';
 
 export default function ForgotPassword() {
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -13,26 +19,67 @@ export default function ForgotPassword() {
     setError('');
     setMessage('');
     try {
-      await axios.post('  https://qfsbackend-1.onrender.com/api/auth/forgot-password', { email });
-      setMessage('Reset link sent to your email');
+      await axios.post(`${API_URL}/auth/forgot-password`, { email });
+      setMessage('If that email exists, a reset link has been sent. Check your inbox and spam folder.');
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to send reset link');
+      setError(err.response?.data?.error || 'Failed to send the reset link.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] flex items-center justify-center p-4">
-      <div className="bg-[#080d14] p-8 rounded-xl w-full max-w-md border border-slate-800">
-        <h2 className="text-2xl font-bold text-white mb-6">Forgot Password</h2>
-        {message && <div className="text-green-500 mb-4">{message}</div>}
-        {error && <div className="text-red-500 mb-4">{error}</div>}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <input type="email" placeholder="Your email" value={email} onChange={e => setEmail(e.target.value)} className="w-full p-3 bg-[#0d1520] border border-slate-700 rounded text-white" required />
-          <button type="submit" disabled={loading} className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded transition">{loading ? 'Sending...' : 'Send Reset Link'}</button>
-        </form>
-      </div>
-    </div>
+    <AuthLayout
+      eyebrow="Account recovery"
+      title="Forgot your password?"
+      subtitle="Enter the email on your account and we'll send you a link to reset it."
+      topRight={
+        <button
+          onClick={() => navigate('/login')}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-ink"
+        >
+          <ArrowLeft size={15} /> Back to sign in
+        </button>
+      }
+      footer={
+        <>
+          Remembered your password?{' '}
+          <button onClick={() => navigate('/login')} className="font-semibold text-primary hover:underline">
+            Sign in
+          </button>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {message && <FormAlert tone="success">{message}</FormAlert>}
+        {error && <FormAlert tone="error">{error}</FormAlert>}
+
+        <div>
+          <label htmlFor="forgot-email" className="qfs-label">
+            Email address
+          </label>
+          <input
+            id="forgot-email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="qfs-input"
+            required
+          />
+        </div>
+
+        <button type="submit" disabled={loading} className="qfs-btn qfs-btn-primary w-full py-3">
+          {loading ? (
+            <>
+              <Loader2 size={16} className="animate-spin" /> Sending link...
+            </>
+          ) : (
+            'Send reset link'
+          )}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

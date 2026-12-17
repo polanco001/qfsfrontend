@@ -1,16 +1,18 @@
 import { useState, useEffect } from 'react';
-import { ShoppingCart, TrendingDown, Repeat, Wallet, ArrowUpRight, ShieldAlert, RefreshCw, Lock } from 'lucide-react';
-import ActionCard from './ActionCard';
-import { CryptoRatesWidget } from './CryptoRatesWidget';
+import {
+  ArrowUpRight, ChevronRight, CreditCard, Eye, EyeOff, Gem, Percent, Repeat,
+  ShieldAlert, TrendingDown, Wallet, X
+} from 'lucide-react';
 import { Modal } from './Modal';
 import { BuyCryptoModal } from './BuyCryptoModal';
 import { ConnectWalletModal } from './ConnectWalletModal';
 import { WithdrawModal } from './WithdrawModal';
 import { SwapPage } from './SwapPage';
 import { SellCryptoModal } from './SellCryptoModal';
-import { PortfolioChart } from './PortfolioChart';
 import { LivePriceChart } from './LivePriceChart';
-import { WalletBackupModal } from './WalletBackupModal';
+import { StakingPage } from './StakingPage';
+import { PaymentCardsModal } from './PaymentCardsModal';
+import { PortfolioPerformance } from './PortfolioPerformance';
 import { useApp } from '../context/AppContext';
 import { useNavigate } from 'react-router-dom';
 
@@ -19,8 +21,25 @@ const ASSET_ICONS: Record<string, string> = {
   DOGE: 'Ð', BNB: 'BNB', LTC: 'Ł', DOT: '●', TRX: 'T', LINK: '⬡', MATIC: 'M', SHIB: 'SHIB'
 };
 
+const ASSET_NAMES: Record<string, string> = {
+  BTC: 'Bitcoin', ETH: 'Ethereum', SOL: 'Solana', USDT: 'Tether', ADA: 'Cardano',
+  XRP: 'Ripple', DOGE: 'Dogecoin', BNB: 'BNB', LTC: 'Litecoin', DOT: 'Polkadot',
+  TRX: 'TRON', LINK: 'Chainlink', MATIC: 'Polygon', SHIB: 'Shiba Inu'
+};
+
+const ASSET_TONES: Record<string, string> = {
+  BTC: 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400',
+  ETH: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400',
+  SOL: 'bg-violet-50 text-violet-600 dark:bg-violet-950/40 dark:text-violet-400',
+  USDT: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400',
+  XRP: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+  DOGE: 'bg-yellow-50 text-yellow-600 dark:bg-yellow-950/40 dark:text-yellow-400',
+};
+
+const WATCHLIST = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE'];
+
 export function Dashboard() {
-  const { user, fetchUser, assets, livePrices, fetchLivePrices, getWalletBackup, fetchStakes } = useApp();
+  const { user, fetchUser, assets, livePrices, fetchLivePrices, fetchStakes } = useApp();
   const navigate = useNavigate();
   const [showBuyCrypto, setShowBuyCrypto] = useState(false);
   const [showConnectWallet, setShowConnectWallet] = useState(false);
@@ -30,22 +49,20 @@ export function Dashboard() {
   const [showSell, setShowSell] = useState(false);
   const [showChart, setShowChart] = useState(false);
   const [chartSymbol, setChartSymbol] = useState('BTC');
-  const [showWalletBackup, setShowWalletBackup] = useState(false);
-  const [hasBackup, setHasBackup] = useState(false);
-  const [pricesLoading, setPricesLoading] = useState(false);
+  const [showStaking, setShowStaking] = useState(false);
+  const [showCards, setShowCards] = useState(false);
+  const [showPromo, setShowPromo] = useState(true);
+  const [hideBalances, setHideBalances] = useState(false);
   const [stakeSummary, setStakeSummary] = useState({ count: 0, totalValue: 0, assetCount: 0 });
 
   useEffect(() => {
     if (user) fetchUser();
     fetchLivePrices();
-    checkBackupStatus();
-    loadStakeSummary();
   }, []);
 
-  const checkBackupStatus = async () => {
-    const phrase = await getWalletBackup();
-    setHasBackup(phrase !== '');
-  };
+  useEffect(() => {
+    if (Object.keys(livePrices).length > 0) loadStakeSummary();
+  }, [livePrices]);
 
   const loadStakeSummary = async () => {
     const stakes = await fetchStakes();
@@ -62,19 +79,11 @@ export function Dashboard() {
     });
   };
 
-  const actions = [
-    { id: 'buy', title: 'Buy Crypto', description: 'Purchase cryptocurrency with your preferred payment method', icon: ShoppingCart, color: 'green' },
-    { id: 'sell', title: 'Sell Crypto', description: 'Convert your cryptocurrency to fiat currency', icon: TrendingDown, color: 'red' },
-    { id: 'swap', title: 'Swap Tokens', description: 'Exchange one cryptocurrency for another instantly', icon: Repeat, color: 'blue' },
-    { id: 'connect', title: 'Connect Wallet', description: 'Link your cryptocurrency wallet to access all features', icon: Wallet, color: 'purple' },
-    { id: 'withdraw', title: 'Withdraw', description: 'Transfer funds to your wallet or bank account', icon: ArrowUpRight, color: 'purple' },
-  ];
-
   const handleActionClick = (actionId: string) => {
-    if (actionId === 'buy') setShowBuyCrypto(true);
-    else if (actionId === 'sell') setShowSell(true);
+    if (actionId === 'sell') setShowSell(true);
     else if (actionId === 'swap') setShowSwap(true);
     else if (actionId === 'connect') setShowConnectWallet(true);
+    else if (actionId === 'card') setShowCards(true);
     else if (actionId === 'withdraw') {
       if (!user?.kycCompleted) setShowKYCAlert(true);
       else setShowWithdraw(true);
@@ -86,135 +95,256 @@ export function Dashboard() {
     setShowChart(true);
   };
 
+  const cashBalance = Number(user?.balance ?? 0);
   const totalAssetValue = Object.keys(assets).reduce((total, asset) => {
     return total + (assets[asset as keyof typeof assets] || 0) * (livePrices[asset] || 0);
   }, 0);
+  const totalPortfolioValue = cashBalance + totalAssetValue + stakeSummary.totalValue;
 
-  const assetEntries = Object.entries(assets).filter(([asset, amount]) => amount > 0);
+  const watchlist = (WATCHLIST.filter(symbol => livePrices[symbol] != null).length
+    ? WATCHLIST.filter(symbol => livePrices[symbol] != null)
+    : Object.keys(livePrices)
+  ).slice(0, 5);
 
-  const handleRefreshPrices = async () => {
-    setPricesLoading(true);
-    await fetchLivePrices();
-    setPricesLoading(false);
-    loadStakeSummary();
-  };
+  const moreActions = [
+    { id: 'sell', label: 'Sell', icon: TrendingDown },
+    { id: 'swap', label: 'Swap', icon: Repeat },
+    { id: 'withdraw', label: 'Withdraw', icon: ArrowUpRight },
+    { id: 'connect', label: 'Connect', icon: Wallet },
+    { id: 'card', label: 'Add card', icon: CreditCard },
+  ];
+
+  const fmt = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const mask = (n: number) => hideBalances ? '••••••' : `$${fmt(n)}`;
 
   return (
     <>
-      <div className="p-4 md:p-8">
-        <div className="mb-8">
-          <h2 className="text-slate-900 dark:text-white text-2xl md:text-3xl font-bold mb-2">Welcome Back!</h2>
-          <p className="text-slate-600 dark:text-slate-400 text-sm md:text-base">Manage your crypto portfolio with ease</p>
-        </div>
-
-        {/* Action Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2 md:gap-4 lg:gap-6 mb-8">
-          {actions.map((action) => (
-            <ActionCard key={action.id} title={action.title} description={action.description} icon={action.icon} color={action.color} onClick={() => handleActionClick(action.id)} />
-          ))}
-        </div>
-
-        {/* Staking Summary / Wallet Backup Alert */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          <div className="bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl p-4 text-white">
-            <p className="text-sm opacity-80">Total Asset Value</p>
-            <p className="text-2xl font-bold">${totalAssetValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-          </div>
-          <div className="bg-gradient-to-r from-green-600 to-teal-600 rounded-xl p-4 text-white">
-            <p className="text-sm opacity-80">Active Stakes</p>
-            <p className="text-2xl font-bold">{stakeSummary.count} <span className="text-sm">({stakeSummary.assetCount} assets)</span></p>
-            <p className="text-xs opacity-80 mt-1">Value: ${stakeSummary.totalValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-          </div>
-          <div className={`rounded-xl p-4 border ${hasBackup ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' : 'bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800'}`}>
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
-              {hasBackup ? '✅ Wallet Backed Up' : '⚠️ Wallet Backup Required'}
+      <div className="mx-auto max-w-3xl rounded-[28px] border border-line bg-surface p-5 sm:p-7 lg:p-9">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <p className="text-sm text-muted">Total portfolio value</p>
+              <button
+                onClick={() => setHideBalances((value) => !value)}
+                aria-label={hideBalances ? 'Show balances' : 'Hide balances'}
+                aria-pressed={hideBalances}
+                className="rounded-full p-1 text-muted transition-colors hover:bg-surface2 hover:text-ink"
+              >
+                {hideBalances ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+            <p className="mt-1 text-[38px] font-semibold leading-none tracking-[-0.045em] tabular-nums text-ink sm:text-[52px]">
+              {hideBalances ? '••••••' : `$${fmt(totalPortfolioValue)}`}
             </p>
-            <button onClick={() => setShowWalletBackup(true)} className="mt-2 text-sm text-blue-600 dark:text-blue-400 hover:underline">
-              {hasBackup ? 'View Backup' : 'Backup Now'}
+          </div>
+          <button
+            onClick={() => setShowStaking(true)}
+            className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0052FF]/10 px-3 py-2 text-xs font-semibold text-[#0052FF] transition-colors hover:bg-[#0052FF]/15 dark:text-[#8fb0ff] sm:text-sm"
+          >
+            <Percent size={15} /> Earn 3.75%
+          </button>
+        </div>
+
+        <div className="mt-5 grid grid-cols-3 divide-x divide-line border-y border-line py-3.5">
+          <div className="pr-3">
+            <p className="text-[11px] text-muted">Available in cash</p>
+            <p className="mt-1 text-sm font-semibold tabular-nums text-ink">{mask(cashBalance)}</p>
+          </div>
+          <div className="px-3">
+            <p className="text-[11px] text-muted">In crypto</p>
+            <p className="mt-1 text-sm font-semibold tabular-nums text-ink">{mask(totalAssetValue)}</p>
+          </div>
+          <div className="pl-3">
+            <p className="text-[11px] text-muted">In stake</p>
+            <p className="mt-1 text-sm font-semibold tabular-nums text-ink">{mask(stakeSummary.totalValue)}</p>
+          </div>
+        </div>
+
+        <PortfolioPerformance total={totalPortfolioValue} hideValues={hideBalances} />
+
+        {showPromo && (
+          <div className="relative mt-7 overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-[0_20px_45px_-38px_rgba(0,0,0,0.5)]">
+            <button
+              onClick={() => setShowPromo(false)}
+              aria-label="Dismiss promotion"
+              className="absolute right-3.5 top-3.5 rounded-full p-1.5 text-ink/70 transition-colors hover:bg-surface2 hover:text-ink"
+            >
+              <X size={18} />
+            </button>
+            <div className="flex items-center justify-between gap-3 pr-6">
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold tracking-tight text-ink">Trade AI, China, & more</h2>
+                <p className="mt-1 max-w-xs text-sm leading-relaxed text-muted">
+                  Access top market themes with our newest assets.
+                </p>
+              </div>
+              <div className="relative h-20 w-24 shrink-0" aria-hidden="true">
+                <span className="absolute left-2 top-6 h-12 w-12 rotate-12 rounded-xl bg-blue-100 dark:bg-blue-950/60" />
+                <span className="absolute left-7 top-2 h-12 w-12 rotate-45 rounded-xl bg-blue-200/80 dark:bg-blue-900/60" />
+                <span className="absolute left-10 top-8 h-10 w-10 rotate-[18deg] rounded-xl bg-[#0052FF]/80" />
+                <Gem className="absolute inset-0 m-auto h-8 w-8 text-white drop-shadow" />
+              </div>
+            </div>
+            <div className="pointer-events-none absolute inset-x-4 -bottom-2 h-3 rounded-b-2xl border border-line bg-surface2/60" />
+          </div>
+        )}
+
+        <div className="mt-7">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-surface2 text-ink">
+                <Wallet size={18} />
+              </span>
+              <h2 className="text-lg font-semibold text-ink">Crypto</h2>
+            </div>
+            <p className="text-lg font-semibold tabular-nums text-ink">{mask(totalAssetValue)}</p>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <button
+              onClick={() => setShowStaking(true)}
+              className="rounded-2xl bg-surface2 p-4 text-left transition-colors hover:bg-line/40"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-ink">Earning</span>
+                <span className="h-5 w-5 rounded-full border-[2.5px] border-emerald-600 border-r-transparent" aria-hidden="true" />
+              </div>
+              <p className="mt-2 text-sm text-emerald-600 dark:text-emerald-400">
+                {stakeSummary.count > 0
+                  ? `${hideBalances ? '••••••' : `$${fmt(stakeSummary.totalValue)}`} staked`
+                  : '<$0.01/mo'}
+              </p>
+            </button>
+
+            <button
+              onClick={() => {
+                if (!user?.kycCompleted) setShowKYCAlert(true);
+                else setShowWithdraw(true);
+              }}
+              className="rounded-2xl bg-surface2 p-4 text-left transition-colors hover:bg-line/40"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-ink">Borrow</span>
+                <span className="h-5 w-5 rounded-full border-[2.5px] border-line bg-surface" aria-hidden="true" />
+              </div>
+              <p className="mt-2 text-sm text-muted">Get cash</p>
             </button>
           </div>
         </div>
 
-        {/* Assets & Portfolio */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-slate-900 dark:text-white text-xl font-semibold">Your Assets</h3>
-              <button onClick={handleRefreshPrices} disabled={pricesLoading} className="flex items-center gap-2 text-sm text-slate-500 hover:text-slate-700">
-                <RefreshCw size={14} className={pricesLoading ? 'animate-spin' : ''} /> {pricesLoading ? 'Updating...' : 'Refresh'}
-              </button>
-            </div>
-            <div className="mb-4">
-              <span className="text-sm text-slate-500">Total Value: </span>
-              <span className="text-lg font-bold text-slate-900 dark:text-white">${totalAssetValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-            </div>
-            {assetEntries.length === 0 ? (
-              <p className="text-slate-500">You don't hold any crypto assets yet. Use the Swap or Buy Crypto buttons to get started.</p>
-            ) : (
-              <div className="space-y-3">
-                {assetEntries.map(([asset, amount]) => (
-                  <div key={asset} onClick={() => handleAssetClick(asset)} className="flex items-center justify-between rounded-lg bg-slate-50 dark:bg-slate-900 px-4 py-3 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold">{ASSET_ICONS[asset] || asset[0]}</div>
-                      <div>
-                        <p className="text-slate-900 dark:text-white font-semibold">{asset}</p>
-                        <p className="text-slate-500 dark:text-slate-400 text-sm">{(amount).toFixed(6)} {asset}</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-slate-900 dark:text-white font-semibold">${(amount * (livePrices[asset] || 0)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                      <p className="text-xs text-slate-500">@ ${(livePrices[asset] || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+        <div className="mt-8 border-t border-line pt-7">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-2xl font-semibold tracking-tight text-muted">Watchlist</h2>
+            <button
+              onClick={() => setShowChart(true)}
+              aria-label="Open market chart"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-surface2 text-ink transition-colors hover:bg-line/50"
+            >
+              <ChevronRight size={18} />
+            </button>
           </div>
 
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
-            <h3 className="text-slate-900 dark:text-white text-xl font-semibold mb-4">Portfolio Distribution</h3>
-            <PortfolioChart />
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <button
+              onClick={() => setShowBuyCrypto(true)}
+              className="rounded-full bg-[#0052FF]/10 py-3.5 text-sm font-semibold text-[#0052FF] transition-colors hover:bg-[#0052FF]/15 dark:text-[#8fb0ff]"
+            >
+              Deposit
+            </button>
+            <button
+              onClick={() => setShowBuyCrypto(true)}
+              className="rounded-full bg-[#0052FF] py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#0043d1]"
+            >
+              Buy & sell
+            </button>
+          </div>
+
+          <div className="mt-3 divide-y divide-line">
+            {watchlist.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted">Market prices are loading...</p>
+            ) : (
+              watchlist.map(symbol => (
+                <button
+                  key={symbol}
+                  onClick={() => handleAssetClick(symbol)}
+                  className="flex w-full items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-surface2"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
+                        ASSET_TONES[symbol] || 'bg-[#0052FF]/10 text-[#0052FF] dark:text-[#8fb0ff]'
+                      }`}
+                    >
+                      {ASSET_ICONS[symbol] || symbol[0]}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-ink">{ASSET_NAMES[symbol] || symbol}</p>
+                      <p className="text-xs text-muted">{symbol}</p>
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-sm font-semibold tabular-nums text-ink">
+                      ${fmt(livePrices[symbol] || 0)}
+                    </p>
+                    <p className="text-xs text-muted">Market price</p>
+                  </div>
+                </button>
+              ))
+            )}
           </div>
         </div>
 
-        {/* Crypto Rates Widget */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
-            <h3 className="text-slate-900 dark:text-white text-xl font-semibold mb-4">Portfolio Overview</h3>
-            <div className="grid grid-cols-1 gap-4">
-              <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-4">
-                <p className="text-slate-500 dark:text-slate-400 text-sm mb-1">24h Volume</p>
-                <p className="text-slate-900 dark:text-white text-2xl font-bold">$2,341.00</p>
-                <p className="text-blue-500 text-sm mt-1">12 transactions</p>
-              </div>
-              <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-4">
-                <p className="text-slate-500 dark:text-slate-400 text-sm mb-1">Profit/Loss</p>
-                <p className="text-slate-900 dark:text-white text-2xl font-bold">+$1,234.56</p>
-                <p className="text-green-500 text-sm mt-1">+11.2% all time</p>
-              </div>
-            </div>
+        <div className="mt-7 border-t border-line pt-6">
+          <div className="grid grid-cols-5 gap-2">
+            {moreActions.map(action => {
+              const Icon = action.icon;
+              return (
+                <button
+                  key={action.id}
+                  onClick={() => handleActionClick(action.id)}
+                  className="flex flex-col items-center gap-2 rounded-xl py-2 text-ink/70 transition-colors hover:bg-surface2 hover:text-ink"
+                >
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface2 text-ink">
+                    <Icon size={18} />
+                  </span>
+                  <span className="text-[11px] font-medium">{action.label}</span>
+                </button>
+              );
+            })}
           </div>
-          <CryptoRatesWidget />
         </div>
       </div>
 
-      {/* Modals */}
       <Modal isOpen={showBuyCrypto} onClose={() => setShowBuyCrypto(false)} title="Buy Cryptocurrency"><BuyCryptoModal onClose={() => setShowBuyCrypto(false)} /></Modal>
       <Modal isOpen={showConnectWallet} onClose={() => setShowConnectWallet(false)} title="Connect Wallet"><ConnectWalletModal onClose={() => setShowConnectWallet(false)} /></Modal>
       <Modal isOpen={showWithdraw} onClose={() => setShowWithdraw(false)} title="Withdraw Funds"><WithdrawModal onClose={() => setShowWithdraw(false)} /></Modal>
       <Modal isOpen={showSwap} onClose={() => setShowSwap(false)} title="Swap Tokens"><SwapPage /></Modal>
       <Modal isOpen={showSell} onClose={() => setShowSell(false)} title="Sell Crypto"><SellCryptoModal onClose={() => setShowSell(false)} /></Modal>
       <Modal isOpen={showChart} onClose={() => setShowChart(false)} title="Live Price Chart"><LivePriceChart onClose={() => setShowChart(false)} defaultSymbol={chartSymbol} /></Modal>
-      <Modal isOpen={showWalletBackup} onClose={() => setShowWalletBackup(false)} title="Wallet Backup"><WalletBackupModal onClose={() => setShowWalletBackup(false)} /></Modal>
+      <Modal isOpen={showStaking} onClose={() => setShowStaking(false)} title="Staking"><StakingPage /></Modal>
+      <Modal isOpen={showCards} onClose={() => setShowCards(false)} title="Payment Cards"><PaymentCardsModal /></Modal>
 
-      {/* KYC warning modal */}
       <Modal isOpen={showKYCAlert} onClose={() => setShowKYCAlert(false)} title="KYC Required">
-        <div className="flex flex-col items-center justify-center py-6 space-y-4">
-          <ShieldAlert size={40} className="text-amber-500" />
-          <p className="text-slate-700 dark:text-slate-300 text-center">You must complete KYC verification before you can withdraw funds.</p>
-          <div className="flex gap-3 w-full">
-            <button onClick={() => setShowKYCAlert(false)} className="flex-1 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium">Cancel</button>
-            <button onClick={() => { setShowKYCAlert(false); navigate('/kyc'); }} className="flex-1 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">Go to KYC</button>
+        <div className="flex flex-col items-center space-y-4 py-2 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
+            <ShieldAlert size={22} />
+          </span>
+          <p className="max-w-sm text-sm leading-relaxed text-muted">
+            You must complete KYC verification before you can withdraw funds.
+          </p>
+          <div className="flex w-full gap-3 pt-1">
+            <button
+              onClick={() => setShowKYCAlert(false)}
+              className="qfs-btn qfs-btn-secondary flex-1"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={() => { setShowKYCAlert(false); navigate('/kyc'); }}
+              className="qfs-btn qfs-btn-primary flex-1"
+            >
+              Go to KYC
+            </button>
           </div>
         </div>
       </Modal>

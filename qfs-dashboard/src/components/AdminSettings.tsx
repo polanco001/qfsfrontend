@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Save, RotateCcw, Check, Copy, AlertCircle, Loader2, Link2, Phone, Wallet } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-
-const API_URL = import.meta.env.VITE_API_BASE_URL || 'https://qfsbackend-1.onrender.com';
+import { API_URL } from '../api';
 
 const C = {
   bg:     '#FAFAF7',
@@ -58,7 +57,7 @@ export function AdminSettings() {
     if (!token) return;
     (async () => {
       try {
-        const res = await fetch(`${API_URL}/api/settings`);
+        const res = await fetch(`${API_URL}/settings`);
         if (!res.ok) throw new Error();
         const data = await res.json();
         const merged: SettingsShape = {
@@ -107,7 +106,7 @@ export function AdminSettings() {
     if (Object.keys(e).length) { flash('err', 'Please fix highlighted fields'); return; }
     setSaving(true);
     try {
-      const res = await fetch(`${API_URL}/api/settings`, {
+      const res = await fetch(`${API_URL}/settings`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify(current),

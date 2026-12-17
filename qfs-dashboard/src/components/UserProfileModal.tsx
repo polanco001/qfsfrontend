@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { X, CheckCircle, XCircle, Pencil, Check, Loader2, Upload } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, Loader2, Pencil, Upload, X, XCircle } from 'lucide-react';
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -63,33 +63,51 @@ export function UserProfileModal({ isOpen, onClose }: UserProfileModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white">Profile</h2>
-          <button onClick={onClose} className="p-1 rounded-full hover:bg-slate-100">
-            <X size={20} />
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-5 flex items-center justify-between">
+          <h2 className="text-base font-semibold tracking-tight text-ink">Profile</h2>
+          <button
+            onClick={onClose}
+            aria-label="Close profile"
+            className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface2 hover:text-ink"
+          >
+            <X size={17} />
           </button>
         </div>
 
-        {/* Avatar */}
-        <div className="flex items-center gap-4 mb-6">
-          <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white text-2xl font-bold overflow-hidden">
-            {avatarPreview || (user.avatar ? <img src={user.avatar} alt="avatar" className="w-full h-full object-cover" /> : user.fullName[0])}
+        <div className="flex items-center gap-4">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-surface2 text-xl font-semibold text-ink">
+            {avatarPreview ? (
+              <img src={avatarPreview} alt="Avatar preview" className="h-full w-full object-cover" />
+            ) : user.avatar ? (
+              <img src={user.avatar} alt="Avatar" className="h-full w-full object-cover" />
+            ) : (
+              user.fullName?.[0]?.toUpperCase()
+            )}
           </div>
           {isEditing && (
-            <button onClick={() => fileInputRef.current?.click()} className="px-3 py-1.5 bg-slate-100 dark:bg-slate-700 rounded-lg text-sm">
-              <Upload size={14} className="inline mr-1" /> Upload
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="qfs-btn qfs-btn-secondary !px-3 !py-1.5 text-xs"
+            >
+              <Upload size={13} /> Upload photo
             </button>
           )}
           <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
         </div>
 
-        <div className="space-y-4">
+        <div className="mt-5 space-y-4 border-t border-line pt-5">
           <div>
-            <p className="text-sm text-slate-500">Full Name</p>
+            <p className="text-[11px] font-medium uppercase tracking-wide text-muted">Full name</p>
             {isEditing ? (
-              <div className="mt-1">
+              <div className="mt-1.5">
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
@@ -98,39 +116,62 @@ export function UserProfileModal({ isOpen, onClose }: UserProfileModalProps) {
                     onKeyDown={(e) => e.key === 'Enter' && saveName()}
                     autoFocus
                     disabled={saving}
-                    className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-sm bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    aria-label="Full name"
+                    className="qfs-input flex-1 !py-1.5"
                   />
-                  <button onClick={saveName} disabled={saving} className="p-1.5 rounded-full bg-green-500 text-white hover:bg-green-600 disabled:opacity-50">
+                  <button
+                    onClick={saveName}
+                    disabled={saving}
+                    aria-label="Save name"
+                    className="qfs-btn qfs-btn-primary !p-2"
+                  >
                     {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                   </button>
-                  <button onClick={cancelEditing} disabled={saving} className="p-1.5 rounded-full bg-slate-200 dark:bg-slate-600 hover:bg-slate-300 disabled:opacity-50">
+                  <button
+                    onClick={cancelEditing}
+                    disabled={saving}
+                    aria-label="Cancel editing"
+                    className="qfs-btn qfs-btn-secondary !p-2"
+                  >
                     <X size={14} />
                   </button>
                 </div>
-                {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
+                {error && (
+                  <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
+                    <AlertCircle size={13} /> {error}
+                  </p>
+                )}
               </div>
             ) : (
-              <div className="flex items-center gap-2">
-                <p className="font-medium">{user.fullName}</p>
-                <button onClick={startEditing} className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700">
-                  <Pencil size={14} className="text-slate-400" />
+              <div className="mt-0.5 flex items-center gap-2">
+                <p className="text-sm font-medium text-ink">{user.fullName}</p>
+                <button
+                  onClick={startEditing}
+                  aria-label="Edit name"
+                  className="rounded-lg p-1 text-muted transition-colors hover:bg-surface2 hover:text-ink"
+                >
+                  <Pencil size={13} />
                 </button>
               </div>
             )}
           </div>
 
           <div>
-            <p className="text-sm text-slate-500">Email</p>
-            <p className="font-medium">{user.email}</p>
+            <p className="text-[11px] font-medium uppercase tracking-wide text-muted">Email</p>
+            <p className="mt-0.5 text-sm font-medium text-ink">{user.email}</p>
           </div>
 
           <div>
-            <p className="text-sm text-slate-500">KYC Status</p>
-            <div className="flex items-center gap-2">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-muted">KYC status</p>
+            <div className="mt-1">
               {user.kycCompleted ? (
-                <><CheckCircle size={16} className="text-green-500" /><span className="text-green-500 font-medium">Verified</span></>
+                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 size={15} /> Verified
+                </span>
               ) : (
-                <><XCircle size={16} className="text-red-500" /><span className="text-red-500">Not verified</span></>
+                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-amber-700 dark:text-amber-400">
+                  <XCircle size={15} /> Not verified
+                </span>
               )}
             </div>
           </div>

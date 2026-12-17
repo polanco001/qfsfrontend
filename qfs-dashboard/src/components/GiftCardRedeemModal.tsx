@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Upload, Camera, AlertCircle, Sparkles, ArrowLeft, ShieldCheck, Lock } from 'lucide-react';
+import { Upload, Camera, AlertCircle, Sparkles, ArrowLeft, ShieldCheck, Lock, CheckCircle2, Loader2 } from 'lucide-react';
+import { API_URL } from '../api';
 
 interface GiftCardRedeemModalProps {
   onClose: () => void;
@@ -288,14 +289,13 @@ export function GiftCardRedeemModal({ onClose }: GiftCardRedeemModalProps) {
     if (inputMethod === 'image' && image) formData.append('image', image);
 
     try {
-      const res = await fetch('  https://qfsbackend-1.onrender.com/api/user/giftcard/submit', {
+      const res = await fetch(`${API_URL}/user/giftcard/submit`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
       const data = await res.json();
       if (res.ok) {
-        alert('✅ Gift card submitted! Your request is under review.');
         onClose();
       } else {
         setError(data.msg || 'Submission failed. Please try again.');
@@ -308,236 +308,152 @@ export function GiftCardRedeemModal({ onClose }: GiftCardRedeemModalProps) {
   };
 
   return (
-    <>
+    <div className="space-y-4">
       <style>{CSS}</style>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 0, width: '100%', color: '#111' }}>
-
-        {/* ── STEP 1: Card Grid ──────────────────────────────────────────── */}
-        {!selectedId && (
-          <div>
-            <p style={{ textAlign: 'center', fontSize: 15, fontWeight: 700, color: '#333', marginBottom: 18 }}>
-              Select Gift Card Brand
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12 }}>
-              {giftCards.map(card => (
-                <button
-                  key={card.id}
-                  onClick={() => handleSelect(card.id)}
-                  style={{
-                    background: 'none', border: 'none', padding: 0,
-                    cursor: 'pointer', borderRadius: 10, overflow: 'hidden',
-                    display: 'block', width: '100%',
-                    transition: 'transform 0.15s, box-shadow 0.15s',
-                    WebkitTapHighlightColor: 'transparent',
-                  }}
-                  onTouchStart={e => (e.currentTarget.style.transform = 'scale(0.96)')}
-                  onTouchEnd={e => (e.currentTarget.style.transform = 'scale(1)')}
-                >
-                  {/* Full-width realistic card */}
-                  <div style={{ width: '100%', aspectRatio: '1.6/1', position: 'relative' }}>
-                    {card.render(true)}
-                    {/* Card name overlay - now black on light translucent bg */}
-                    <div style={{
-                      position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', padding: '0 6px 6px',
-                      background: 'linear-gradient(to top, rgba(255,255,255,0.85), rgba(255,255,255,0.2) 80%)',
-                      borderRadius: 8
-                    }}>
-                      <span style={{ fontSize: 14, fontWeight: 700, color: '#111', textShadow: '0 1px 2px rgba(255,255,255,0.8)' }}>{card.shortName}</span>
-                    </div>
+      {!selectedId && (
+        <div>
+          <h3 className="mb-4 text-center text-sm font-semibold text-ink">Select a gift card brand</h3>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {giftCards.map(card => (
+              <button
+                key={card.id}
+                onClick={() => handleSelect(card.id)}
+                className="group overflow-hidden rounded-2xl border border-line bg-surface text-left transition-colors hover:border-primary"
+              >
+                <div className="p-2.5 pb-0">
+                  <div className="overflow-hidden rounded-xl transition-transform duration-150 group-active:scale-[0.97]">
+                    {card.render(false)}
                   </div>
-                </button>
-              ))}
+                </div>
+                <p className="px-4 py-3 text-sm font-semibold text-ink">{card.name}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {selectedCard && (
+        <div>
+          <button onClick={handleBack} className="qfs-btn qfs-btn-ghost mb-3 !px-0 !py-1">
+            <ArrowLeft size={16} /> Back to cards
+          </button>
+
+          <div className="mb-4 [perspective:1000px]">
+            <div className={`${spinning ? 'card-spin' : 'card-flip-in'} relative`} style={{ transformStyle: 'preserve-3d' }}>
+              <div className="relative overflow-hidden rounded-2xl">
+                {selectedCard.render(false)}
+              </div>
             </div>
           </div>
-        )}
 
-        {/* ── STEP 2: Selected card + form ──────────────────────────────── */}
-        {selectedCard && (
-          <div>
-            {/* ── Back arrow — big, easy to tap ── */}
-            <button
-              onClick={handleBack}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 10,
-                background: '#f0f0f0',
-                border: '1.5px solid #ccc',
-                borderRadius: 14, color: '#111',
-                fontSize: 16, fontWeight: 700,
-                cursor: 'pointer', padding: '11px 18px',
-                marginBottom: 18, width: '100%',
-                WebkitTapHighlightColor: 'transparent',
-              }}
-            >
-              <ArrowLeft size={20} />
-              <span>Back to Cards</span>
-            </button>
-
-            {/* Full-size card with 360° spin on entry */}
-            <div style={{ perspective: 1000, marginBottom: 18 }}>
-              <div className={spinning ? 'card-spin' : 'card-flip-in'} style={{ transformStyle: 'preserve-3d', position: 'relative' }}>
-                <div className="card-shimmer" style={{ position: 'relative', borderRadius: 16, overflow: 'hidden' }}>
-                  {selectedCard.render(false)}
-                </div>
-              </div>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-base font-semibold text-ink">{selectedCard.name}</p>
+              <p className="mt-0.5 font-mono text-xs text-muted">{selectedCard.number}</p>
             </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+              <ShieldCheck size={13} /> Secure
+            </span>
+          </div>
 
-            {/* Card name + security badge */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-              <div>
-                <p style={{ fontWeight: 800, fontSize: 20, marginBottom: 3, color: '#111' }}>{selectedCard.name}</p>
-                <p style={{ fontSize: 13, color: '#555', fontFamily: 'monospace' }}>{selectedCard.number}</p>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 13px', borderRadius: 20, background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.3)' }}>
-                <ShieldCheck size={14} color="#16a34a" />
-                <span style={{ fontSize: 13, color: '#16a34a', fontWeight: 700 }}>Secure</span>
-              </div>
-            </div>
+          <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl border border-line bg-surface2 p-1">
+            {[
+              { id: 'image', label: 'Upload photo', icon: <Camera size={16} /> },
+              { id: 'code', label: 'Enter code', icon: <Sparkles size={16} /> },
+            ].map(m => (
+              <button
+                key={m.id}
+                onClick={() => { setInputMethod(m.id as any); setError(''); }}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-semibold transition-colors ${
+                  inputMethod === m.id
+                    ? 'bg-surface text-ink shadow-sm'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                {m.icon} {m.label}
+              </button>
+            ))}
+          </div>
 
-            {/* Input method toggle — large tap targets */}
-            <div style={{ display: 'flex', gap: 10, marginBottom: 20, background: '#f0f0f0', padding: 5, borderRadius: 16 }}>
-              {[
-                { id: 'image', label: 'Upload Photo', icon: <Camera size={18} /> },
-                { id: 'code',  label: 'Enter Code',   icon: <Sparkles size={18} /> },
-              ].map(m => (
-                <button
-                  key={m.id}
-                  onClick={() => { setInputMethod(m.id as any); setError(''); }}
-                  style={{
-                    flex: 1, padding: '13px 0', borderRadius: 13, border: 'none',
-                    cursor: 'pointer', fontSize: 15, fontWeight: 700,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
-                    transition: 'all 0.2s',
-                    background: inputMethod === m.id ? '#2563eb' : 'transparent',
-                    color: inputMethod === m.id ? '#fff' : '#444',
-                    boxShadow: inputMethod === m.id ? '0 4px 16px rgba(37,99,235,0.45)' : 'none',
-                    WebkitTapHighlightColor: 'transparent',
-                  }}
-                >
-                  {m.icon} {m.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Image upload */}
-            {inputMethod === 'image' && (
-              <div style={{ marginBottom: 18 }}>
-                {/* Instruction box — large readable text */}
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'rgba(245,158,11,0.08)', border: '1.5px solid rgba(245,158,11,0.3)', borderRadius: 14, padding: '13px 14px', marginBottom: 14 }}>
-                  <AlertCircle size={20} color="#f59e0b" style={{ flexShrink: 0, marginTop: 1 }} />
-                  <p style={{ fontSize: 15, color: '#92400e', lineHeight: 1.6, fontWeight: 500 }}>
-                    Scratch the silver panel on your card first, then take a <strong>clear close-up photo</strong> of the code.
-                  </p>
-                </div>
-
-                <label style={{ display: 'block', cursor: 'pointer' }}>
-                  <div style={{
-                    borderRadius: 16, border: `2px dashed ${preview ? 'rgba(34,197,94,0.6)' : '#ccc'}`,
-                    background: preview ? 'rgba(34,197,94,0.04)' : '#fafafa',
-                    overflow: 'hidden', transition: 'all 0.2s', minHeight: 120,
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                    position: 'relative', padding: 16,
-                  }}>
-                    {preview ? (
-                      <>
-                        <img src={preview} alt="Card preview" style={{ width: '100%', maxHeight: 170, objectFit: 'cover', borderRadius: 10 }} />
-                        <div style={{ position: 'absolute', bottom: 10, right: 10, background: 'rgba(34,197,94,0.92)', borderRadius: 20, padding: '5px 13px', fontSize: 13, fontWeight: 800, color: '#fff' }}>✓ Photo ready</div>
-                      </>
-                    ) : (
-                      <>
-                        <Upload size={36} color="#555" style={{ marginBottom: 10 }} />
-                        <p style={{ fontSize: 17, color: '#111', fontWeight: 700, marginBottom: 4 }}>Tap to upload photo</p>
-                        <p style={{ fontSize: 13, color: '#666' }}>JPG, PNG or HEIC</p>
-                      </>
-                    )}
-                  </div>
-                  <input type="file" accept="image/*" capture="environment" onChange={handleImageChange} style={{ display: 'none' }} />
-                </label>
-              </div>
-            )}
-
-            {/* Code input */}
-            {inputMethod === 'code' && (
-              <div style={{ marginBottom: 18 }}>
-                {/* Label — large */}
-                <label style={{ display: 'block', fontSize: 16, fontWeight: 700, color: '#111', marginBottom: 10 }}>
-                  Gift Card Code
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <Lock size={18} color="#999" style={{ position: 'absolute', left: 16, top: 18, pointerEvents: 'none' }} />
-                  <textarea
-                    value={code}
-                    onChange={e => setCode(e.target.value)}
-                    placeholder="XXXX-XXXX-XXXX-XXXX"
-                    rows={3}
-                    style={{
-                      width: '100%', padding: '16px 16px 16px 44px',
-                      borderRadius: 16, border: '2px solid #ccc',
-                      background: '#fafafa',
-                      color: '#111', fontSize: 18, fontFamily: 'monospace',
-                      letterSpacing: '0.14em', lineHeight: 1.7,
-                      outline: 'none', resize: 'none', boxSizing: 'border-box',
-                      caretColor: '#60a5fa', transition: 'border 0.2s',
-                    }}
-                    onFocus={e => (e.target.style.borderColor = 'rgba(37,99,235,0.5)')}
-                    onBlur={e => (e.target.style.borderColor = '#ccc')}
-                  />
-                </div>
-                <p style={{ fontSize: 13, color: '#666', marginTop: 7, lineHeight: 1.5 }}>
-                  🔒 Your code is encrypted and secure.
+          {inputMethod === 'image' && (
+            <div className="mb-5">
+              <div className="mb-3 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 dark:border-amber-900/50 dark:bg-amber-950/25">
+                <AlertCircle size={17} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <p className="text-xs leading-relaxed text-amber-900 dark:text-amber-200">
+                  Scratch the silver panel on your card first, then take a <strong>clear close-up photo</strong> of the code.
                 </p>
               </div>
-            )}
 
-            {/* Error */}
-            {error && (
-              <div style={{ background: 'rgba(239,68,68,0.08)', border: '1.5px solid rgba(239,68,68,0.3)', borderRadius: 14, padding: '12px 16px', marginBottom: 16, display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                <AlertCircle size={18} color="#dc2626" style={{ flexShrink: 0, marginTop: 2 }} />
-                <p style={{ fontSize: 15, color: '#b91c1c', lineHeight: 1.5, fontWeight: 500 }}>{error}</p>
+              <label className="block cursor-pointer">
+                <div className={`relative flex min-h-[130px] flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed p-4 transition-colors ${
+                  preview ? 'border-emerald-400 bg-emerald-50/50 dark:border-emerald-700 dark:bg-emerald-950/20' : 'border-line bg-surface2 hover:border-primary'
+                }`}>
+                  {preview ? (
+                    <>
+                      <img src={preview} alt="Gift card code preview" className="max-h-44 w-full rounded-xl object-cover" />
+                      <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white">
+                        <CheckCircle2 size={12} /> Photo ready
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload size={26} className="mb-2 text-muted" />
+                      <p className="text-sm font-semibold text-ink">Tap to upload photo</p>
+                      <p className="mt-0.5 text-xs text-muted">JPG, PNG or HEIC</p>
+                    </>
+                  )}
+                </div>
+                <input type="file" accept="image/*" capture="environment" onChange={handleImageChange} className="hidden" />
+              </label>
+            </div>
+          )}
+
+          {inputMethod === 'code' && (
+            <div className="mb-5">
+              <label htmlFor="gift-card-code" className="qfs-label">Gift card code</label>
+              <div className="relative">
+                <Lock size={16} className="pointer-events-none absolute left-3.5 top-3.5 text-muted" />
+                <textarea
+                  id="gift-card-code"
+                  value={code}
+                  onChange={e => setCode(e.target.value)}
+                  placeholder="XXXX-XXXX-XXXX-XXXX"
+                  rows={3}
+                  className="qfs-input resize-none pl-10 font-mono text-sm uppercase tracking-[0.12em]"
+                />
               </div>
-            )}
-
-            {/* Security note */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 12, background: '#f5f5f5', border: '1px solid #e0e0e0', marginBottom: 18 }}>
-              <ShieldCheck size={16} color="#666" style={{ flexShrink: 0 }} />
-              <p style={{ fontSize: 13, color: '#555', lineHeight: 1.5 }}>
-                256-bit encrypted · Reviewed by admin · Never auto-processed
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
+                <Lock size={12} /> Your code is encrypted and secure.
               </p>
             </div>
+          )}
 
-            {/* Submit — large, easy tap */}
-            <button
-              onClick={handleSubmit}
-              disabled={loading}
-              style={{
-                width: '100%', padding: '17px 0', borderRadius: 18, border: 'none',
-                cursor: loading ? 'not-allowed' : 'pointer',
-                fontWeight: 800, fontSize: 17, color: '#fff',
-                background: loading ? '#aaa' : 'linear-gradient(135deg,#16a34a,#15803d)',
-                boxShadow: loading ? 'none' : '0 8px 28px rgba(22,163,74,0.45)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 9,
-                transition: 'all 0.25s',
-                WebkitTapHighlightColor: 'transparent',
-              }}
-            >
-              {loading ? (
-                <>
-                  <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" style={{ animation: 'spin 0.8s linear infinite' }}>
-                    <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-                  </svg>
-                  Submitting securely…
-                </>
-              ) : (
-                <>
-                  <ShieldCheck size={18} />
-                  Submit for Review
-                </>
-              )}
-            </button>
-            <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+          {error && (
+            <div role="alert" className="mb-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs leading-relaxed text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+              <AlertCircle size={16} className="mt-0.5 shrink-0" />
+              <p>{error}</p>
+            </div>
+          )}
+
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-line bg-surface2 px-3.5 py-2.5 text-xs text-muted">
+            <ShieldCheck size={15} className="shrink-0" />
+            <p>256-bit encrypted · Reviewed by admin · Never auto-processed</p>
           </div>
-        )}
-      </div>
-    </>
+
+          <button onClick={handleSubmit} disabled={loading} className="qfs-btn qfs-btn-primary w-full py-3">
+            {loading ? (
+              <>
+                <Loader2 size={17} className="animate-spin" /> Submitting securely…
+              </>
+            ) : (
+              <>
+                <ShieldCheck size={17} /> Submit for Review
+              </>
+            )}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

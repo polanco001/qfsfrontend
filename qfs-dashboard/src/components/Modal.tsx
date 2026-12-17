@@ -12,21 +12,28 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 md:p-6" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/45 backdrop-blur-[2px] sm:items-center sm:p-6"
+      onClick={onClose}
+    >
       <div
-        className="bg-white dark:bg-slate-800 rounded-xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-2xl sm:max-w-lg sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white">{title}</h2>
+        <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-4 sm:px-6">
+          <h2 className="text-base font-semibold tracking-tight text-ink">{title}</h2>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+            aria-label="Close"
+            className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface2 hover:text-ink"
           >
-            <X className="text-slate-500 dark:text-slate-400" size={20} />
+            <X size={18} />
           </button>
         </div>
-        {children}
+        <div className="overflow-y-auto p-5 sm:p-6">{children}</div>
       </div>
     </div>
   );

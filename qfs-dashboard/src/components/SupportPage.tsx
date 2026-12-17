@@ -1,5 +1,6 @@
-import { MessageCircle, Smartphone, ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, MessageCircle, ShieldCheck, Smartphone } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { BrandMark } from './BrandMark';
 
 const SIGNAL_LINK = 'https://signal.me/#eu/ehC-awXtMJMFTlLxkiINBuUxy2P749qR4matJGPuhyZDibc18I5Mja_u2XZ9t6NB';
 
@@ -7,9 +8,7 @@ export function SupportPage() {
   const navigate = useNavigate();
 
   const handleOpenChatWidget = () => {
-    // Go to dashboard where ChatWidget lives
     navigate('/');
-    // Wait for render, then auto-open chat widget
     setTimeout(() => {
       const chatButton = document.querySelector('[aria-label="Open chat"]') as HTMLButtonElement;
       if (chatButton) {
@@ -19,72 +18,72 @@ export function SupportPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] flex flex-col items-center justify-center p-6">
-      <div className="max-w-lg w-full bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-8">
-        {/* Back button */}
-        <button
-          onClick={() => navigate('/')}
-          className="flex items-center gap-2 text-sm text-white/40 hover:text-white/70 mb-6 transition-colors"
-        >
-          <ArrowLeft size={16} />
-          Back to Dashboard
-        </button>
-
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="inline-block text-[10px] font-medium text-blue-400 bg-blue-500/10 border border-blue-500/25 rounded-md px-2 py-1 mb-3">
-            HELP & SUPPORT
+    <div className="min-h-screen bg-bg text-ink">
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <BrandMark className="h-8 w-8" />
+            <span className="text-sm font-semibold tracking-tight">QFS World Vaults</span>
           </div>
-          <h1 className="text-2xl font-bold text-white mb-2">Contact Support</h1>
-          <p className="text-sm text-white/40">Choose how you'd like to reach us</p>
+          <button onClick={() => navigate('/')} className="qfs-btn qfs-btn-ghost !px-3 !py-2 text-xs">
+            <ArrowLeft size={15} />
+            Back to dashboard
+          </button>
         </div>
+      </header>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Live Chat Option */}
+      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Help &amp; support</p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">How can we help?</h1>
+        <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
+          Choose a channel below and our team will pick up the conversation.
+        </p>
+
+        <div className="mt-8 grid gap-4 sm:grid-cols-2">
           <button
             onClick={handleOpenChatWidget}
-            className="flex flex-col items-center gap-3 p-6 rounded-xl border-2 border-white/10 hover:border-blue-500/50 transition-all bg-white/5 hover:bg-white/10"
+            className="qfs-card group p-5 text-left transition-colors hover:border-primary"
           >
-            <div className="w-14 h-14 bg-blue-500/10 border border-blue-500/25 rounded-full flex items-center justify-center">
-              <MessageCircle size={28} className="text-blue-400" />
-            </div>
-            <div className="text-center">
-              <h3 className="font-semibold text-white">Live Chat</h3>
-              <p className="text-xs text-white/40 mt-1">Chat with us in real-time</p>
-            </div>
-            <span className="text-[10px] text-blue-400 bg-blue-500/10 px-2 py-1 rounded-full">
-              Recommended
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-primary dark:bg-blue-950/50">
+              <MessageCircle size={21} />
             </span>
+            <span className="mt-4 flex items-center justify-between gap-2">
+              <span className="text-base font-semibold text-ink">Live chat</span>
+              <ArrowRight size={16} className="text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+            </span>
+            <span className="mt-1 block text-sm leading-relaxed text-muted">
+              Chat with our team directly from your dashboard.
+            </span>
+            <span className="mt-4 block text-xs font-medium text-muted">Opens in-app chat</span>
           </button>
 
-          {/* Signal Option */}
           <a
             href={SIGNAL_LINK}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex flex-col items-center gap-3 p-6 rounded-xl border-2 border-white/10 hover:border-blue-500/50 transition-all bg-white/5 hover:bg-white/10"
+            className="qfs-card group p-5 transition-colors hover:border-primary"
           >
-            <div className="w-14 h-14 bg-purple-500/10 border border-purple-500/25 rounded-full flex items-center justify-center">
-              <Smartphone size={28} className="text-purple-400" />
-            </div>
-            <div className="text-center">
-              <h3 className="font-semibold text-white">Signal</h3>
-              <p className="text-xs text-white/40 mt-1">Chat on Signal for faster reply</p>
-            </div>
-            <span className="text-[10px] text-purple-400 bg-purple-500/10 px-2 py-1 rounded-full">
-              Faster Reply
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface2 text-ink">
+              <Smartphone size={21} />
             </span>
+            <span className="mt-4 flex items-center justify-between gap-2">
+              <span className="text-base font-semibold text-ink">Signal</span>
+              <ExternalLink size={16} className="text-muted transition-colors group-hover:text-primary" />
+            </span>
+            <span className="mt-1 block text-sm leading-relaxed text-muted">
+              Message us on Signal for a direct conversation.
+            </span>
+            <span className="mt-4 block text-xs font-medium text-muted">Opens Signal</span>
           </a>
         </div>
 
-        {/* Footer info */}
-        <div className="mt-6 p-4 bg-white/5 border border-white/10 rounded-xl">
-          <p className="text-xs text-white/40 text-center">
-            💬 All conversations are recorded for quality assurance.<br />
-            Our support team typically responds within a few minutes.
+        <div className="mt-6 flex items-start gap-3 rounded-xl border border-line bg-surface p-4">
+          <ShieldCheck size={16} className="mt-0.5 shrink-0 text-muted" />
+          <p className="text-xs leading-relaxed text-muted">
+            All conversations are recorded for quality assurance. Our support team typically responds within a few minutes.
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

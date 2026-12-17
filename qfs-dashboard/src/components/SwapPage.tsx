@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ArrowDownUp, RefreshCw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { API_URL } from '../api';
 
 export function SwapPage() {
   const { user, assets, swapAssets, convertToAsset, fetchAssets } = useApp();
@@ -10,6 +11,7 @@ export function SwapPage() {
   const [toAmount, setToAmount] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [livePrices, setLivePrices] = useState<Record<string, number>>({});
   const [pricesLoading, setPricesLoading] = useState(false);
 
@@ -39,7 +41,7 @@ export function SwapPage() {
   const fetchLivePrices = async () => {
     setPricesLoading(true);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || ' https://qfsbackend-1.onrender.com/api'}/user/prices`, {
+      const res = await fetch(`${API_URL}/user/prices`, {
         headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
       });
       if (res.ok) {
@@ -53,7 +55,6 @@ export function SwapPage() {
     }
   };
 
-  // Fetch prices every 60 seconds
   useEffect(() => {
     const interval = setInterval(fetchLivePrices, 60000);
     return () => clearInterval(interval);
@@ -85,18 +86,21 @@ export function SwapPage() {
     setToToken(fromToken);
     setFromAmount('');
     setToAmount('');
+    setError('');
+    setNotice('');
   };
 
   const handleSwap = async () => {
+    setNotice('');
     if (!fromAmount || parseFloat(fromAmount) <= 0) {
-      setError('Please enter a valid amount');
+      setError('Please enter a valid amount.');
       return;
     }
     const amount = parseFloat(fromAmount);
 
     if (fromToken === 'USD') {
       if ((user?.balance || 0) < amount) {
-        setError('Insufficient USD balance');
+        setError('Insufficient USD balance.');
         return;
       }
       setLoading(true);
@@ -104,7 +108,7 @@ export function SwapPage() {
       const success = await convertToAsset(toToken, amount);
       setLoading(false);
       if (success) {
-        alert('Conversion successful!');
+        setNotice('Conversion completed successfully.');
         setFromAmount('');
         setToAmount('');
         fetchLivePrices();
@@ -113,7 +117,7 @@ export function SwapPage() {
       }
     } else {
       if ((assets[fromToken as keyof typeof assets] || 0) < amount) {
-        setError(`Insufficient ${fromToken} balance`);
+        setError(`Insufficient ${fromToken} balance.`);
         return;
       }
       setLoading(true);
@@ -121,7 +125,7 @@ export function SwapPage() {
       const success = await swapAssets(fromToken, toToken, amount);
       setLoading(false);
       if (success) {
-        alert('Swap completed!');
+        setNotice('Swap completed successfully.');
         setFromAmount('');
         setToAmount('');
         fetchLivePrices();
@@ -131,68 +135,72 @@ export function SwapPage() {
     }
   };
 
+  const fmt = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
   return (
-    <div className="max-w-md mx-auto p-6">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Swap / Convert</h2>
-        <button
-          onClick={fetchLivePrices}
-          disabled={pricesLoading}
-          className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-400"
-        >
-          <RefreshCw size={16} className={pricesLoading ? 'animate-spin' : ''} />
-        </button>
-      </div>
-      <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-lg border">
-        {/* From Section */}
-        <div className="mb-4">
-          <div className="flex justify-between mb-1">
-            <span className="text-sm text-slate-500">From</span>
-            <span className="text-xs text-slate-400">
+    <div className="mx-auto max-w-lg">
+      <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+        <div className="mb-5 flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-ink">Swap / Convert</h2>
+            <p className="mt-0.5 text-xs text-muted">Exchange between cash and crypto at live rates</p>
+          </div>
+          <button
+            onClick={fetchLivePrices}
+            disabled={pricesLoading}
+            aria-label="Refresh prices"
+            className="rounded-lg border border-line p-2 text-muted transition-colors hover:bg-surface2 hover:text-ink"
+          >
+            <RefreshCw size={15} className={pricesLoading ? 'animate-spin' : ''} />
+          </button>
+        </div>
+
+        <div className="rounded-xl border border-line bg-surface2 p-4">
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="font-medium text-muted">From</span>
+            <span className="text-muted">
               {fromToken === 'USD' ? `Balance: $${(user?.balance || 0).toFixed(2)}` : `Balance: ${getBalance(fromToken).toFixed(6)} ${fromToken}`}
             </span>
           </div>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2.5">
             <select
               value={fromToken}
               onChange={(e) => setFromToken(e.target.value)}
-              className="bg-slate-100 dark:bg-slate-700 rounded-lg px-3 py-2 text-sm"
+              className="qfs-input !w-[92px] !cursor-pointer !px-2.5 !py-2 !text-sm !font-semibold"
             >
               {tokens.map(t => <option key={t.symbol} value={t.symbol}>{t.symbol}</option>)}
             </select>
             <input
               type="number"
               value={fromAmount}
-              onChange={(e) => setFromAmount(e.target.value)}
+              onChange={(e) => { setFromAmount(e.target.value); setError(''); setNotice(''); }}
               placeholder="0.0"
-              className="flex-1 bg-transparent text-right text-2xl outline-none"
+              className="min-w-0 flex-1 bg-transparent text-right text-2xl font-semibold tabular-nums text-ink outline-none placeholder:text-muted/50"
             />
           </div>
-          <div className="text-right text-xs text-slate-400 mt-1">
-            1 {fromToken} ≈ ${getPrice(fromToken).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </div>
+          <p className="mt-2 text-right text-[11px] text-muted">1 {fromToken} ≈ ${fmt(getPrice(fromToken))}</p>
         </div>
 
-        {/* Swap Icon */}
-        <div className="flex justify-center my-2">
-          <button onClick={swapTokens} className="p-2 rounded-full bg-slate-100 dark:bg-slate-700 hover:bg-slate-200">
-            <ArrowDownUp size={20} />
+        <div className="relative z-10 -my-2.5 flex justify-center">
+          <button
+            onClick={swapTokens}
+            aria-label="Swap direction"
+            className="rounded-full border border-line bg-surface p-2 text-muted shadow-sm transition-colors hover:text-ink"
+          >
+            <ArrowDownUp size={16} />
           </button>
         </div>
 
-        {/* To Section */}
-        <div className="mb-6">
-          <div className="flex justify-between mb-1">
-            <span className="text-sm text-slate-500">To</span>
-            <span className="text-xs text-slate-400">
-              Balance: {getBalance(toToken).toFixed(6)} {toToken}
-            </span>
+        <div className="rounded-xl border border-line bg-surface2 p-4">
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="font-medium text-muted">To</span>
+            <span className="text-muted">Balance: {getBalance(toToken).toFixed(6)} {toToken}</span>
           </div>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2.5">
             <select
               value={toToken}
               onChange={(e) => setToToken(e.target.value)}
-              className="bg-slate-100 dark:bg-slate-700 rounded-lg px-3 py-2 text-sm"
+              className="qfs-input !w-[92px] !cursor-pointer !px-2.5 !py-2 !text-sm !font-semibold"
             >
               {tokens.map(t => <option key={t.symbol} value={t.symbol}>{t.symbol}</option>)}
             </select>
@@ -201,24 +209,29 @@ export function SwapPage() {
               value={toAmount}
               readOnly
               placeholder="0.0"
-              className="flex-1 bg-transparent text-right text-2xl outline-none"
+              className="min-w-0 flex-1 bg-transparent text-right text-2xl font-semibold tabular-nums text-ink outline-none placeholder:text-muted/50"
             />
           </div>
-          <div className="text-right text-xs text-slate-400 mt-1">
-            1 {toToken} ≈ ${getPrice(toToken).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </div>
+          <p className="mt-2 text-right text-[11px] text-muted">1 {toToken} ≈ ${fmt(getPrice(toToken))}</p>
         </div>
 
-        {/* Error */}
-        {error && <p className="text-red-500 text-sm mb-3">{error}</p>}
+        {error && (
+          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+            {error}
+          </div>
+        )}
+        {notice && (
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
+            {notice}
+          </div>
+        )}
 
-        {/* Submit Button */}
         <button
           onClick={handleSwap}
           disabled={loading || !fromAmount || parseFloat(fromAmount) <= 0}
-          className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-400 text-white rounded-lg font-semibold"
+          className="qfs-btn qfs-btn-primary mt-5 w-full py-3"
         >
-          {loading ? 'Processing...' : fromToken === 'USD' ? 'Convert to Crypto' : 'Swap Tokens'}
+          {loading ? 'Processing...' : fromToken === 'USD' ? 'Convert to crypto' : 'Swap tokens'}
         </button>
       </div>
     </div>

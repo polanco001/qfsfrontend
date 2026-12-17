@@ -10,7 +10,8 @@ import { MainLayout } from './components/MainLayout';
 import { AdminPanel } from './components/AdminPanel';
 import { SupportPage } from './components/SupportPage';
 import { PasscodeModal } from './components/PasscodeModal';
-import { KYCPage } from './components/KYCPage';   // <-- ADD THIS
+import { KYCPage } from './components/KYCPage';
+import AdminSendEmail from './components/AdminSendEmail';
 
 const hasSeenIntro = () => localStorage.getItem('hasSeenIntro') === 'true';
 
@@ -79,7 +80,16 @@ function AppContent() {
           : <Navigate to="/login" replace />
       } />
 
-      {/* ─── NEW: KYC route ────────────────────────────── */}
+      {/* ─── NEW: admin email sender (admins only) ─────── */}
+      <Route path="/admin/send-email" element={
+        isAdmin
+          ? <AdminSendEmail />
+          : isAuthenticated
+          ? <Navigate to="/" replace />
+          : <Navigate to="/login" replace />
+      } />
+
+      {/* ─── KYC route ─────────────────────────────────── */}
       <Route path="/kyc" element={
         isAuthenticated ? <KYCPage /> : <Navigate to="/login" replace />
       } />

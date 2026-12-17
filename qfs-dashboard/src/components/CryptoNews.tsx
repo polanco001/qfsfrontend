@@ -1,15 +1,52 @@
-// src/components/CryptoNews.tsx
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Newspaper, ExternalLink, RefreshCw } from 'lucide-react';
+import { API_URL } from '../api';
 
 interface NewsItem {
   id: string;
   title: string;
   description: string;
   source: string;
+  sourceId: string;
   time: string;
   url: string;
 }
+
+interface ApiNewsItem {
+  id: string;
+  title: string;
+  description?: string;
+  source: string;
+  sourceId: string;
+  url: string;
+  publishedAt?: string;
+}
+
+const newsSources = [
+  { id: 'all', name: 'All Sources', feedUrl: null as string | null },
+  { id: 'cointelegraph', name: 'CoinTelegraph', feedUrl: null },
+  { id: 'decrypt', name: 'Decrypt', feedUrl: null },
+  { id: 'theblock', name: 'The Block', feedUrl: null },
+  { id: 'cryptopotato', name: 'CryptoPotato', feedUrl: null },
+  { id: 'utoday', name: 'U.Today', feedUrl: null },
+  { id: 'bitcoinmagazine', name: 'Bitcoin Magazine', feedUrl: null },
+];
+
+const getRelativeTime = (pubDate?: string) => {
+  if (!pubDate) return '';
+  const published = new Date(pubDate);
+  if (Number.isNaN(published.getTime())) return '';
+
+  const diffMs = Math.max(0, Date.now() - published.getTime());
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMs / 3600000);
+  const diffDays = Math.floor(diffMs / 86400000);
+
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins} min${diffMins > 1 ? 's' : ''} ago`;
+  if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+  return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+};
 
 export function CryptoNews() {
   const [news, setNews] = useState<NewsItem[]>([]);
@@ -18,201 +55,140 @@ export function CryptoNews() {
   const [error, setError] = useState<string | null>(null);
   const [activeSource, setActiveSource] = useState('all');
 
-  const newsSources = [
-    { id: 'all', name: 'All Sources', feedUrl: null },
-    { id: 'coindesk', name: 'CoinDesk', feedUrl: 'https://www.coindesk.com/arc/outboundfeeds/rss/' },
-    { id: 'cointelegraph', name: 'CoinTelegraph', feedUrl: 'https://cointelegraph.com/feed' },
-    { id: 'bloomberg', name: 'Bloomberg Crypto', feedUrl: null }, // Would require API key for full access
-    { id: 'coingecko', name: 'CoinGecko News', feedUrl: 'https://www.coingecko.com/en/news' }, // Note: Would use API endpoint with key
-  ];
-
-  const getRelativeTime = (pubDate: string) => {
-    const published = new Date(pubDate);
-    const now = new Date();
-    const diffMs = now.getTime() - published.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins} min${diffMins > 1 ? 's' : ''} ago`;
-    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
-    return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
-  };
-
-  const fetchNewsFromRSS = async (feedUrl: string, sourceName: string) => {
-    try {
-      const proxyUrl = 'https://api.allorigins.win/raw?url=';
-      const response = await fetch(proxyUrl + encodeURIComponent(feedUrl));
-      const text = await response.text();
-      
-      const parser = new DOMParser();
-      const xmlDoc = parser.parseFromString(text, 'text/xml');
-      const items = xmlDoc.querySelectorAll('item');
-      
-      return Array.from(items).slice(0, 3).map((item, index) => ({
-        id: `${sourceName}-${Date.now()}-${index}`,
-        title: item.querySelector('title')?.textContent || 'No title',
-        description: item.querySelector('description')?.textContent?.replace(/<[^>]*>/g, '').substring(0, 160).trim() || '',
-        source: sourceName,
-        time: getRelativeTime(item.querySelector('pubDate')?.textContent || new Date().toISOString()),
-        url: item.querySelector('link')?.textContent || '#',
-      }));
-    } catch (err) {
-      console.error(`Error fetching from ${sourceName}:`, err);
-      return [];
-    }
-  };
-
-  const fetchCoinGeckoNews = async () => {
-    try {
-      // In production, replace with your CoinGecko API key
-      const apiKey = 'YOUR_COINGECKO_API_KEY';
-      const response = await fetch('https://api.coingecko.com/api/v3/news', {
-        headers: {
-          'x-cg-pro-api-key': apiKey,
-        },
-      });
-      
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      
-      const data = await response.json();
-      return data.data.slice(0, 3).map((article: any) => ({
-        id: `coingecko-${Date.now()}-${article.id}`,
-        title: article.title,
-        description: article.description?.substring(0, 160) || '',
-        source: 'CoinGecko',
-        time: getRelativeTime(article.published_at),
-        url: article.url,
-      }));
-    } catch (error) {
-      console.error('Error fetching CoinGecko news:', error);
-      return [];
-    }
-  };
-
-  const fetchAllNews = async () => {
+  const fetchAllNews = useCallback(async () => {
     setLoading(true);
     setError(null);
-    
+
     try {
-      let allNews: NewsItem[] = [];
-      
-      // Fetch from RSS sources
-      for (const source of newsSources) {
-        if (source.feedUrl && (activeSource === 'all' || activeSource === source.id)) {
-          const sourceNews = await fetchNewsFromRSS(source.feedUrl, source.name);
-          allNews = [...allNews, ...sourceNews];
-        }
+      const response = await fetch(`${API_URL}/news`);
+      if (!response.ok) throw new Error(`News request failed (${response.status})`);
+      const data = await response.json();
+      const items: NewsItem[] = (Array.isArray(data.items) ? data.items : []).map((item: ApiNewsItem) => ({
+        id: item.id,
+        title: item.title,
+        description: item.description || '',
+        source: item.source,
+        sourceId: item.sourceId,
+        time: getRelativeTime(item.publishedAt),
+        url: item.url,
+      }));
+
+      if (items.length === 0) {
+        setError('No live stories returned. Try refreshing in a moment.');
       }
-      
-      // Add CoinGecko news if available and selected
-      if (activeSource === 'all' || activeSource === 'coingecko') {
-        const geckoNews = await fetchCoinGeckoNews();
-        allNews = [...allNews, ...geckoNews];
-      }
-      
-      // Sort by time (newest first)
-      allNews.sort((a, b) => {
-        // Simple sorting based on time strings - in production, you'd use actual timestamps
-        return b.id.localeCompare(a.id);
-      });
-      
-      setNews(allNews.slice(0, 12)); // Keep up to 12 latest articles
-      setLastUpdate(new Date());
+      setNews(items);
+      setLastUpdate(data.updatedAt ? new Date(data.updatedAt) : new Date());
     } catch (err) {
-      console.error('News aggregation error:', err);
-      setError('Unable to fetch live news. Showing recent updates.');
+      console.error('News fetch error:', err);
+      setError('Unable to load live news right now. Try refreshing in a moment.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchAllNews();
-    const interval = setInterval(fetchAllNews, 60000); // Update every minute
+    const interval = setInterval(fetchAllNews, 120000);
     return () => clearInterval(interval);
-  }, [activeSource]);
+  }, [fetchAllNews]);
+
+  const filteredNews = news
+    .filter((item) => activeSource === 'all' || item.sourceId === activeSource)
+    .slice(0, 18);
 
   if (loading && news.length === 0) {
     return (
-      <div className="p-8 flex justify-center items-center h-64">
-        <div className="text-slate-400">Loading crypto market news...</div>
+      <div className="qfs-card flex items-center justify-center px-6 py-20">
+        <p className="text-sm text-muted">Loading crypto market news...</p>
       </div>
     );
   }
 
   return (
-    <div className="p-8">
-      <div className="mb-6 flex items-center justify-between flex-wrap gap-4">
+    <div>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-slate-900 dark:text-white text-3xl font-bold mb-2">Crypto Market Insights</h2>
-          <p className="text-slate-600 dark:text-slate-400">
-            Real-time news from CoinGecko, Bloomberg Crypto, and leading sources • Updated: {lastUpdate.toLocaleTimeString()}
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">Crypto Market Insights</h1>
+          <p className="mt-1 text-sm text-muted">
+            Live headlines from CoinTelegraph, Decrypt, The Block and more · Updated {lastUpdate.toLocaleTimeString()}
           </p>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {newsSources.map(source => (
               <button
                 key={source.id}
                 onClick={() => setActiveSource(source.id)}
-                className={`px-3 py-1.5 text-xs rounded-lg transition-colors ${
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                   activeSource === source.id
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    ? 'bg-primary text-white dark:text-[#0a0b0d]'
+                    : 'bg-surface2 text-muted hover:text-ink'
                 }`}
               >
                 {source.name}
               </button>
             ))}
           </div>
-          <button 
-            onClick={fetchAllNews}
-            className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-          >
-            <RefreshCw size={14} /> Refresh
+          <button onClick={fetchAllNews} className="qfs-btn qfs-btn-secondary !px-3 !py-1.5 text-xs">
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+            Refresh
           </button>
-          <div className="flex items-center gap-2 text-green-500 text-sm">
-            <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span> Live Updates
-          </div>
         </div>
       </div>
-      <div className="space-y-4">
-        {news.length === 0 ? (
-          <div className="text-center py-12 text-slate-400">
-            No news available at the moment. Check back soon for market insights.
-          </div>
-        ) : (
-          news.map((item) => (
-            <div
+
+      {error && (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+          {error}
+        </div>
+      )}
+
+      {filteredNews.length === 0 ? (
+        <div className="qfs-card flex flex-col items-center px-6 py-14 text-center">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface2 text-muted">
+            <Newspaper size={19} />
+          </span>
+          <p className="mt-3 text-sm font-medium text-ink">No news available</p>
+          <p className="mt-1 text-xs text-muted">
+            {activeSource === 'all' ? 'Check back soon for market insights.' : 'No stories from this source right now.'}
+          </p>
+        </div>
+      ) : (
+        <div className="qfs-card divide-y divide-line overflow-hidden">
+          {filteredNews.map((item) => (
+            <a
               key={item.id}
-              className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-500 transition-all cursor-pointer"
-              onClick={() => window.open(item.url, '_blank')}
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-start gap-3.5 px-4 py-4 transition-colors hover:bg-surface2 sm:px-5"
             >
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-lg bg-blue-500/10 flex items-center justify-center flex-shrink-0">
-                  <Newspaper className="text-blue-500" size={24} />
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-start justify-between gap-4 mb-2">
-                    <h3 className="text-slate-900 dark:text-white font-semibold text-lg">{item.title}</h3>
-                    <ExternalLink className="text-slate-400 flex-shrink-0" size={16} />
-                  </div>
-                  <p className="text-slate-600 dark:text-slate-400 mb-3 line-clamp-2">{item.description}</p>
-                  <div className="flex items-center gap-3 text-sm">
-                    <span className="text-blue-600 dark:text-blue-400 font-medium">{item.source}</span>
-                    <span className="text-slate-400">•</span>
-                    <span className="text-slate-500 dark:text-slate-500">{item.time}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-primary dark:bg-blue-950/50">
+                <Newspaper size={17} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-start justify-between gap-3">
+                  <span className="text-sm font-semibold leading-snug text-ink">{item.title}</span>
+                  <ExternalLink size={14} className="mt-0.5 shrink-0 text-muted" />
+                </span>
+                {item.description && (
+                  <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-muted">
+                    {item.description}
+                  </span>
+                )}
+                <span className="mt-2 flex items-center gap-2 text-[11px] text-muted">
+                  <span className="font-medium text-primary">{item.source}</span>
+                  {item.time && (
+                    <>
+                      <span>·</span>
+                      <span>{item.time}</span>
+                    </>
+                  )}
+                </span>
+              </span>
+            </a>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

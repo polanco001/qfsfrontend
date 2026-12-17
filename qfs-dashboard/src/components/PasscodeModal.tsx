@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, Delete, Check } from 'lucide-react';
+import { X, Delete } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 interface PasscodeModalProps {
@@ -19,6 +19,7 @@ export function PasscodeModal({ mode, onSuccess, onCancel }: PasscodeModalProps)
   const { setPasscode: setUserPasscode, verifyPasscode, changePasscode } = useApp();
 
   const handleDigit = (digit: string) => {
+    if (error) setError('');
     if (mode === 'verify') {
       if (enteredCode.length < 6) setEnteredCode(prev => prev + digit);
     } else if (mode === 'create' || mode === 'change') {
@@ -70,7 +71,7 @@ export function PasscodeModal({ mode, onSuccess, onCancel }: PasscodeModalProps)
           if (verified) {
             onSuccess();
           } else {
-            setError('Invalid passcode');
+            setError('Incorrect passcode. Try again.');
             setEnteredCode('');
           }
         } else {
@@ -99,15 +100,13 @@ export function PasscodeModal({ mode, onSuccess, onCancel }: PasscodeModalProps)
         }
       }
     } catch (err) {
-      setError('Something went wrong. Try again.');
+      setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Auto-submit when 6 digits entered
   useEffect(() => {
-    setError('');
     const currentCode = mode === 'verify'
       ? enteredCode
       : (step === 'entry' ? passcode : confirmPasscode);
@@ -121,63 +120,82 @@ export function PasscodeModal({ mode, onSuccess, onCancel }: PasscodeModalProps)
     : (step === 'entry' ? passcode : confirmPasscode);
 
   return (
-    <div className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-sm">
-        <div className="flex justify-between items-center mb-2">
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-            {mode === 'create' ? 'Create Passcode' : mode === 'change' ? 'Change Passcode' : 'Enter Passcode'}
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]">
+      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-2xl">
+        <div className="mb-1.5 flex items-center justify-between">
+          <h2 className="text-base font-semibold tracking-tight text-ink">
+            {mode === 'create' ? 'Create passcode' : mode === 'change' ? 'Change passcode' : 'Enter passcode'}
           </h2>
           {onCancel && (
-            <button onClick={onCancel} className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700">
-              <X size={20} />
+            <button
+              onClick={onCancel}
+              aria-label="Close"
+              className="rounded-lg p-1.5 text-muted transition-colors hover:bg-surface2 hover:text-ink"
+            >
+              <X size={17} />
             </button>
           )}
         </div>
-        <p className="text-sm text-slate-600 dark:text-slate-400 mb-6">
-          {mode === 'create' ? 'Set a 6-digit passcode for extra security' : mode === 'change' ? 'Enter current passcode, then new passcode' : 'Enter your 6-digit passcode to continue'}
+        <p className="mb-6 text-xs leading-relaxed text-muted">
+          {mode === 'create'
+            ? 'Choose a 6-digit passcode for extra account security.'
+            : mode === 'change'
+            ? 'Enter your current passcode, then choose a new one.'
+            : 'Enter your 6-digit passcode to continue.'}
         </p>
 
         {mode === 'change' && step === 'entry' && (
           <div className="mb-4">
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Current Passcode</label>
+            <label htmlFor="current-passcode" className="qfs-label">Current passcode</label>
             <input
+              id="current-passcode"
               type="password"
+              inputMode="numeric"
               value={oldPasscode}
               onChange={(e) => setOldPasscode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              placeholder="Enter current passcode"
-              className="w-full px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-center font-mono text-2xl tracking-widest"
+              placeholder="••••••"
+              className="qfs-input text-center font-mono text-xl tracking-[0.4em]"
             />
           </div>
         )}
 
-        {/* Dots */}
-        <div className="flex justify-center gap-4 mb-6">
-          {[0,1,2,3,4,5].map(i => (
-            <div key={i} className={`w-4 h-4 rounded-full transition-all ${
-              displayCode.length > i ? 'bg-blue-600 scale-110' : 'bg-slate-300 dark:bg-slate-600'
-            }`} />
+        <div className="mb-6 flex justify-center gap-2.5">
+          {[0, 1, 2, 3, 4, 5].map(i => (
+            <div
+              key={i}
+              className={`h-3 w-3 rounded-full transition-colors ${
+                displayCode.length > i ? 'bg-primary' : 'bg-line'
+              }`}
+            />
           ))}
         </div>
 
-        {error && <p className="text-red-500 text-sm text-center mb-4">{error}</p>}
-        {loading && <p className="text-blue-500 text-sm text-center mb-4">Verifying...</p>}
+        {error && <p className="mb-4 text-center text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
+        {loading && <p className="mb-4 text-center text-xs text-muted">Verifying...</p>}
 
-        {/* Keypad */}
-        <div className="grid grid-cols-3 gap-3 mb-4">
-          {[1,2,3,4,5,6,7,8,9].map(d => (
-            <button key={d} onClick={() => handleDigit(d.toString())}
-              className="py-3 text-2xl font-semibold bg-slate-100 dark:bg-slate-700 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-600 active:scale-95 transition">
+        <div className="grid grid-cols-3 gap-2.5">
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => (
+            <button
+              key={d}
+              onClick={() => handleDigit(d.toString())}
+              className="rounded-xl border border-line bg-surface2 py-3 text-xl font-semibold text-ink transition-colors hover:bg-line/60 active:scale-[0.97]"
+            >
               {d}
             </button>
           ))}
           <div />
-          <button onClick={() => handleDigit('0')}
-            className="py-3 text-2xl font-semibold bg-slate-100 dark:bg-slate-700 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-600 active:scale-95 transition">
+          <button
+            onClick={() => handleDigit('0')}
+            className="rounded-xl border border-line bg-surface2 py-3 text-xl font-semibold text-ink transition-colors hover:bg-line/60 active:scale-[0.97]"
+          >
             0
           </button>
-          <button onClick={handleDelete}
-            className="py-3 flex items-center justify-center bg-slate-100 dark:bg-slate-700 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-600 active:scale-95 transition">
-            <Delete size={24} />
+          <button
+            onClick={handleDelete}
+            aria-label="Delete digit"
+            className="flex items-center justify-center rounded-xl border border-line bg-surface2 py-3 text-ink transition-colors hover:bg-line/60 active:scale-[0.97]"
+          >
+            <Delete size={20} />
           </button>
         </div>
       </div>

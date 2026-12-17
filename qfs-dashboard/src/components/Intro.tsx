@@ -1,65 +1,48 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BrandMark } from './BrandMark';
 
 export default function Intro() {
   const navigate = useNavigate();
-  const [fadeOut, setFadeOut] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
-    // Marks this browser as having seen the intro, then navigates.
     const goToMarketing = () => {
       localStorage.setItem('hasSeenIntro', 'true');
       navigate('/marketing');
     };
 
-    const t1 = setTimeout(() => {
-      const flash = document.getElementById('intro-flash');
-      if (flash) flash.classList.remove('hidden');
-    }, 600);
-
-    const t2 = setTimeout(() => {
-      const flash = document.getElementById('intro-flash');
-      const rings = document.getElementById('intro-rings');
-      const letters = document.getElementById('intro-letters');
-      const tagline = document.getElementById('intro-tagline');
-      if (flash) flash.classList.add('hidden');
-      if (rings) rings.classList.remove('hidden');
-      if (letters) letters.classList.remove('hidden');
-      if (tagline) tagline.classList.remove('hidden');
-    }, 1200);
-
-    const t3 = setTimeout(() => setFadeOut(true), 3000);
-    const t4 = setTimeout(goToMarketing, 3600);
+    const t1 = setTimeout(() => setLeaving(true), 1250);
+    const t2 = setTimeout(goToMarketing, 1650);
 
     const skip = () => goToMarketing();
     window.addEventListener('click', skip);
     window.addEventListener('keydown', skip);
 
     return () => {
-      clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); clearTimeout(t4);
+      clearTimeout(t1);
+      clearTimeout(t2);
       window.removeEventListener('click', skip);
       window.removeEventListener('keydown', skip);
     };
   }, [navigate]);
 
   return (
-    <div className={`fixed inset-0 z-50 bg-black flex items-center justify-center transition-opacity duration-600 ${fadeOut ? 'opacity-0 pointer-events-none' : ''}`}>
-      <div className="relative text-center w-full max-w-[90%] px-4 sm:px-0">
-        <div id="intro-flash" className="absolute inset-0 bg-gradient-radial from-amber-500/20 to-transparent animate-flash hidden" />
-        <div id="intro-rings" className="absolute inset-0 flex items-center justify-center hidden">
-          <div className="absolute w-32 h-32 rounded-full border-2 border-amber-500 animate-ping-ring" />
-          <div className="absolute w-32 h-32 rounded-full border-2 border-amber-500 animate-ping-ring delay-300" />
-          <div className="absolute w-32 h-32 rounded-full border-2 border-amber-500 animate-ping-ring delay-600" />
-        </div>
-        <div id="intro-letters" className="flex gap-1 justify-center hidden">
-          <span className="text-[clamp(60px,18vw,180px)] font-black text-blue-600 animate-letter">Q</span>
-          <span className="text-[clamp(60px,18vw,180px)] font-black text-blue-600 animate-letter animation-delay-150">F</span>
-          <span className="text-[clamp(60px,18vw,180px)] font-black text-blue-600 animate-letter animation-delay-300">S</span>
-        </div>
-        <p id="intro-tagline" className="text-[10px] sm:text-xs tracking-[0.2em] sm:tracking-[0.3em] text-amber-400 uppercase mt-3 animate-tagline hidden">
-          Quantum Financial System
-        </p>
+    <div
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0b1730] text-white transition-opacity duration-500 ${
+        leaving ? 'opacity-0' : 'opacity-100'
+      }`}
+      role="presentation"
+    >
+      <BrandMark className="h-14 w-14 rounded-2xl" />
+      <p className="mt-5 text-2xl font-semibold tracking-tight">QFS World Vaults</p>
+      <p className="mt-2 text-[11px] font-medium uppercase tracking-[0.22em] text-slate-400">
+        Digital Asset Vault
+      </p>
+      <div className="mt-8 h-0.5 w-28 overflow-hidden rounded-full bg-white/10">
+        <div className="intro-bar h-full w-1/2 rounded-full bg-blue-400" />
       </div>
+      <style>{`@keyframes introBar { from { transform: translateX(-100%); } to { transform: translateX(220%); } } .intro-bar { animation: introBar 1.3s ease-in-out forwards; }`}</style>
     </div>
   );
 }

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Loader2, ArrowLeft } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import axios from 'axios';
-
-const API_URL = '  https://qfsbackend-1.onrender.com/api';
+import { API_URL } from '../api';
+import { AuthLayout } from './AuthLayout';
+import { FormAlert } from './FormAlert';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -15,7 +16,6 @@ export default function Login() {
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  // Forgot password state
   const [showForgot, setShowForgot] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotMsg, setForgotMsg] = useState('');
@@ -25,14 +25,17 @@ export default function Login() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!email || !password) { setErrorMsg('Please fill in both fields'); return; }
+    if (!email || !password) {
+      setErrorMsg('Please enter both your email and password.');
+      return;
+    }
     setIsLoading(true);
 
     const loggedInUser = await login(email, password);
     if (loggedInUser) {
       navigate(loggedInUser.role === 'admin' ? '/admin' : '/');
     } else {
-      setErrorMsg('Invalid credentials or email not verified.');
+      setErrorMsg('Invalid credentials, or your email has not been verified yet.');
       setIsLoading(false);
     }
   };
@@ -41,165 +44,167 @@ export default function Login() {
     e.preventDefault();
     setForgotError('');
     setForgotMsg('');
-    if (!forgotEmail) { setForgotError('Enter your email address'); return; }
+    if (!forgotEmail) {
+      setForgotError('Enter your email address.');
+      return;
+    }
     setForgotLoading(true);
     try {
       await axios.post(`${API_URL}/auth/forgot-password`, { email: forgotEmail });
-      setForgotMsg('✅ If that email exists, a reset link has been sent. Check your inbox (and spam/junk folder).');
+      setForgotMsg('If that email exists, a reset link has been sent. Check your inbox and spam folder.');
     } catch {
-      setForgotError('Something went wrong. Try again.');
+      setForgotError('Something went wrong. Please try again.');
     } finally {
       setForgotLoading(false);
     }
   };
 
-  // ── Forgot Password Modal ──
   if (showForgot) {
     return (
-      <div className="min-h-screen bg-[#0a0a0f] flex flex-col">
-        <nav className="flex justify-between items-center py-5 px-8 border-b border-white/10">
-          <div className="text-xl font-medium bg-gradient-to-r from-blue-400 to-blue-600 bg-clip-text text-transparent">QFS</div>
-          <button onClick={() => setShowForgot(false)} className="text-sm text-white/45 hover:text-white/70">
-            ← Back to login
+      <AuthLayout
+        eyebrow="Account recovery"
+        title="Forgot your password?"
+        subtitle="Enter the email on your account and we'll send you a link to reset it."
+        topRight={
+          <button
+            onClick={() => setShowForgot(false)}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-ink"
+          >
+            <ArrowLeft size={15} /> Back to sign in
           </button>
-        </nav>
-        <div className="flex-1 flex items-center justify-center px-6 py-12">
-          <div className="w-full max-w-md bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-9">
-            <div className="mb-8">
-              <div className="inline-block text-[10px] font-medium text-blue-400 bg-blue-500/10 border border-blue-500/25 rounded-md px-2 py-1 mb-3">
-                ACCOUNT RECOVERY
-              </div>
-              <h1 className="text-xl font-medium text-white mb-1">Forgot your password?</h1>
-              <p className="text-xs text-white/40">Enter your email and we'll send you a reset link.</p>
-            </div>
+        }
+        footer={
+          <>
+            Remembered your password?{' '}
+            <button onClick={() => setShowForgot(false)} className="font-semibold text-primary hover:underline">
+              Sign in
+            </button>
+          </>
+        }
+      >
+        <form onSubmit={handleForgotPassword} className="space-y-5">
+          {forgotMsg && <FormAlert tone="success">{forgotMsg}</FormAlert>}
+          {forgotError && <FormAlert tone="error">{forgotError}</FormAlert>}
 
-            {forgotMsg && (
-              <div className="mb-4 text-xs text-green-400 bg-green-500/10 border border-green-500/20 rounded-lg p-3">
-                {forgotMsg}
-                <p className="text-white/40 mt-1 text-[11px]">
-                  📩 Didn't see it? Check your <span className="text-white/60">spam</span> or <span className="text-white/60">junk</span> folder.
-                </p>
-              </div>
-            )}
-            {forgotError && (
-              <div className="mb-4 text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-3">
-                {forgotError}
-              </div>
-            )}
-
-            <form onSubmit={handleForgotPassword} className="space-y-4">
-              <div>
-                <label className="block text-[11px] font-medium text-white/45 uppercase mb-1.5">Email</label>
-                <input
-                  type="email"
-                  value={forgotEmail}
-                  onChange={e => setForgotEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:border-blue-500/60 focus:bg-blue-500/5 outline-none"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={forgotLoading}
-                className="w-full mt-2 py-3.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800/70 text-white font-medium rounded-xl transition-all"
-              >
-                {forgotLoading ? 'Sending...' : 'Send Reset Link'}
-              </button>
-            </form>
-
-            <div className="mt-5 text-center text-xs text-white/40">
-              Remembered it?{' '}
-              <button onClick={() => setShowForgot(false)} className="text-blue-400">Sign in</button>
-            </div>
+          <div>
+            <label htmlFor="forgot-email" className="qfs-label">
+              Email address
+            </label>
+            <input
+              id="forgot-email"
+              type="email"
+              autoComplete="email"
+              value={forgotEmail}
+              onChange={(e) => setForgotEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="qfs-input"
+            />
           </div>
-        </div>
-      </div>
+
+          <button type="submit" disabled={forgotLoading} className="qfs-btn qfs-btn-primary w-full py-3">
+            {forgotLoading ? (
+              <>
+                <Loader2 size={16} className="animate-spin" /> Sending link...
+              </>
+            ) : (
+              'Send reset link'
+            )}
+          </button>
+        </form>
+      </AuthLayout>
     );
   }
 
-  // ── Main Login Page ──
   return (
-    <div className="min-h-screen bg-[#0a0a0f] flex flex-col">
-      <nav className="flex justify-between items-center py-5 px-8 border-b border-white/10">
-        <div className="text-xl font-medium bg-gradient-to-r from-blue-400 to-blue-600 bg-clip-text text-transparent">QFS</div>
-        <div className="text-sm text-white/45">
-          New?{' '}
-          <button onClick={() => navigate('/signup')} className="text-blue-400">Create account</button>
+    <AuthLayout
+      eyebrow="Welcome back"
+      title="Sign in to your account"
+      subtitle="Enter your credentials to access your dashboard."
+      topRight={
+        <p className="text-sm text-muted">
+          New here?{' '}
+          <button
+            onClick={() => navigate('/signup')}
+            className="font-semibold text-primary hover:underline"
+          >
+            Create an account
+          </button>
+        </p>
+      }
+      footer={
+        <>
+          Don't have an account?{' '}
+          <button onClick={() => navigate('/signup')} className="font-semibold text-primary hover:underline">
+            Create one
+          </button>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {errorMsg && <FormAlert tone="error">{errorMsg}</FormAlert>}
+
+        <div>
+          <label htmlFor="login-email" className="qfs-label">
+            Email address
+          </label>
+          <input
+            id="login-email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            className="qfs-input"
+          />
         </div>
-      </nav>
 
-      <div className="flex-1 flex items-center justify-center px-6 py-12">
-        <div className="w-full max-w-md bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-9">
-          <div className="mb-8">
-            <div className="inline-block text-[10px] font-medium text-blue-400 bg-blue-500/10 border border-blue-500/25 rounded-md px-2 py-1 mb-3">
-              WELCOME BACK
-            </div>
-            <h1 className="text-xl font-medium text-white mb-1">Sign in to QFS</h1>
-            <p className="text-xs text-white/40">Enter your credentials to continue.</p>
-          </div>
-
-          {errorMsg && (
-            <div className="mb-4 text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-3">
-              {errorMsg}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-[11px] font-medium text-white/45 uppercase mb-1.5">Email</label>
-              <input
-                type="email"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:border-blue-500/60 focus:bg-blue-500/5 outline-none"
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-[11px] font-medium text-white/45 uppercase">Password</label>
-                <button
-                  type="button"
-                  onClick={() => { setShowForgot(true); setForgotEmail(email); }}
-                  className="text-[11px] text-blue-400 hover:text-blue-300 transition"
-                >
-                  Forgot password?
-                </button>
-              </div>
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  placeholder="Your password"
-                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 pr-12 text-sm text-white placeholder:text-white/20 focus:border-blue-500/60 focus:bg-blue-500/5 outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60"
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </div>
-
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label htmlFor="login-password" className="qfs-label !mb-0">
+              Password
+            </label>
             <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full mt-2 py-3.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800/70 text-white font-medium rounded-xl transition-all active:scale-[0.99]"
+              type="button"
+              onClick={() => {
+                setShowForgot(true);
+                setForgotEmail(email);
+              }}
+              className="text-xs font-semibold text-primary hover:underline"
             >
-              {isLoading ? 'Signing in...' : 'Sign in'}
+              Forgot password?
             </button>
-          </form>
-
-          <div className="mt-5 text-center text-xs text-white/40">
-            Don't have an account?{' '}
-            <button onClick={() => navigate('/signup')} className="text-blue-400">Create one</button>
+          </div>
+          <div className="relative">
+            <input
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              className="qfs-input pr-11"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted transition-colors hover:text-ink"
+            >
+              {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
           </div>
         </div>
-      </div>
-    </div>
+
+        <button type="submit" disabled={isLoading} className="qfs-btn qfs-btn-primary w-full py-3">
+          {isLoading ? (
+            <>
+              <Loader2 size={16} className="animate-spin" /> Signing in...
+            </>
+          ) : (
+            'Sign in'
+          )}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

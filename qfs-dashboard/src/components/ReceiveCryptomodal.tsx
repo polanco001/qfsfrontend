@@ -1,19 +1,18 @@
 import { useState, useEffect } from 'react';
-import { Copy, Check } from 'lucide-react';
+import { AlertTriangle, Check, Copy, QrCode } from 'lucide-react';
+import { API_URL } from '../api';
 
 interface ReceiveCryptoModalProps {
   onClose: () => void;
 }
 
-const API_URL = import.meta.env.VITE_API_BASE_URL || 'https://qfsbackend-1.onrender.com';
-
 const COIN_META = [
-  { symbol: 'BTC',  name: 'Bitcoin',  icon: '₿', color: 'text-orange-500' },
-  { symbol: 'ETH',  name: 'Ethereum', icon: 'Ξ', color: 'text-purple-500' },
-  { symbol: 'SOL',  name: 'Solana',   icon: '◎', color: 'text-green-500' },
-  { symbol: 'ADA',  name: 'Cardano',  icon: '₳', color: 'text-blue-500' },
-  { symbol: 'XRP',  name: 'Ripple',   icon: '✕', color: 'text-cyan-500' },
-  { symbol: 'USDT', name: 'Tether',   icon: '₮', color: 'text-emerald-500' },
+  { symbol: 'BTC', name: 'Bitcoin' },
+  { symbol: 'ETH', name: 'Ethereum' },
+  { symbol: 'SOL', name: 'Solana' },
+  { symbol: 'ADA', name: 'Cardano' },
+  { symbol: 'XRP', name: 'Ripple' },
+  { symbol: 'USDT', name: 'Tether' },
 ];
 
 export function ReceiveCryptoModal({ onClose }: ReceiveCryptoModalProps) {
@@ -22,7 +21,7 @@ export function ReceiveCryptoModal({ onClose }: ReceiveCryptoModalProps) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    fetch(`${API_URL}/api/settings`)
+    fetch(`${API_URL}/settings`)
       .then(r => r.json())
       .then(d => setWallets(d.wallets || {}))
       .catch(() => {});
@@ -40,47 +39,36 @@ export function ReceiveCryptoModal({ onClose }: ReceiveCryptoModalProps) {
 
   return (
     <div className="space-y-4">
-      <p className="text-slate-600 dark:text-slate-400 text-sm">Select a coin to get your receive address</p>
+      <p className="text-sm text-muted">Select a coin to get your receive address.</p>
 
-      {/* Coin selector */}
       <div className="grid grid-cols-3 gap-2">
         {cryptos.map((c) => (
           <button
             key={c.symbol}
-            onClick={() => setSelectedSymbol(c.symbol)}
-            className={`p-3 rounded-lg border-2 transition-all ${
+            onClick={() => { setSelectedSymbol(c.symbol); setCopied(false); }}
+            className={`rounded-xl border p-2.5 text-center transition-colors ${
               selectedSymbol === c.symbol
-                ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                ? 'border-primary bg-blue-50/70 dark:bg-blue-950/30'
+                : 'border-line bg-surface hover:bg-surface2'
             }`}
           >
-            <div className={`text-xl mb-1 ${c.color}`}>{c.icon}</div>
-            <p className="text-slate-900 dark:text-white font-semibold text-xs">{c.symbol}</p>
+            <span className="block text-sm font-semibold text-ink">{c.symbol}</span>
+            <span className="mt-0.5 block truncate text-[11px] text-muted">{c.name}</span>
           </button>
         ))}
       </div>
 
-      {/* QR placeholder + address */}
-      <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-4 space-y-3">
-        {/* QR code visual placeholder */}
-        <div className="w-36 h-36 mx-auto bg-white dark:bg-slate-800 rounded-lg flex items-center justify-center border border-slate-200 dark:border-slate-700">
-          <div className="grid grid-cols-7 gap-px p-2 w-full h-full">
-            {Array.from({ length: 49 }).map((_, i) => (
-              <div
-                key={i}
-                className={`rounded-sm ${
-                  Math.random() > 0.5 ? 'bg-slate-900 dark:bg-white' : 'bg-transparent'
-                }`}
-              />
-            ))}
-          </div>
+      <div className="rounded-xl border border-line bg-surface2 p-4">
+        <div className="mx-auto flex h-28 w-28 flex-col items-center justify-center gap-1 rounded-xl border border-line bg-surface text-muted">
+          <QrCode size={38} />
+          <span className="text-[10px] font-medium">Scan or copy address</span>
         </div>
 
-        <div className="text-center">
-          <p className="text-slate-500 dark:text-slate-400 text-xs mb-1">
-            {selectedCrypto.name} ({selectedCrypto.symbol}) Address
+        <div className="mt-4 text-center">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
+            {selectedCrypto.name} ({selectedCrypto.symbol}) address
           </p>
-          <p className="text-slate-900 dark:text-white text-xs font-mono break-all leading-5">
+          <p className="mt-1.5 break-all font-mono text-xs leading-5 text-ink">
             {selectedCrypto.address || 'Not configured — please contact support'}
           </p>
         </div>
@@ -88,20 +76,17 @@ export function ReceiveCryptoModal({ onClose }: ReceiveCryptoModalProps) {
         <button
           onClick={handleCopy}
           disabled={!selectedCrypto.address}
-          className={`w-full py-2.5 rounded-lg flex items-center justify-center gap-2 font-semibold transition-colors text-sm ${
-            copied
-              ? 'bg-green-600 text-white'
-              : 'bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 text-white'
-          }`}
+          className="qfs-btn qfs-btn-primary mt-4 w-full"
         >
-          {copied ? <Check size={16} /> : <Copy size={16} />}
-          {copied ? 'Copied!' : 'Copy Address'}
+          {copied ? <Check size={15} /> : <Copy size={15} />}
+          {copied ? 'Copied' : 'Copy address'}
         </button>
       </div>
 
-      <p className="text-xs text-amber-600 dark:text-amber-400 text-center">
-        Only send {selectedCrypto.symbol} to this address. Sending other assets may result in permanent loss.
-      </p>
+      <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs leading-relaxed text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+        <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+        <p>Only send {selectedCrypto.symbol} to this address. Sending other assets may result in permanent loss.</p>
+      </div>
     </div>
   );
 }

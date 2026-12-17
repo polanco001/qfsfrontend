@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import axios from 'axios';
+import { API_URL } from '../api';
 
-const API_URL = import.meta.env.VITE_API_BASE_URL || ' https://qfsbackend-1.onrender.com/api';
 const PASSCODE_TIMEOUT = 5 * 60 * 1000;
 
 interface User {
@@ -12,6 +12,7 @@ interface User {
   balance: number;
   kycCompleted: boolean;
   hasPasscode?: boolean;
+  emailNotifications?: boolean;
   avatar?: string;
 }
 
@@ -68,16 +69,12 @@ interface AppContextType {
   passcodeVerified: boolean;
   setPasscodeVerified: (v: boolean) => void;
   login: (email: string, password: string) => Promise<User | null>;
-  signup: (email: string, password: string, fullName: string) => Promise<boolean>;
   logout: () => void;
   setPasscode: (passcode: string) => Promise<boolean>;
   verifyPasscode: (passcode: string) => Promise<boolean>;
   changePasscode: (oldPasscode: string, newPasscode: string) => Promise<boolean>;
   hasPasscode: () => boolean;
   fetchPasscodeStatus: () => Promise<void>;
-  addTransaction: (tx: Omit<Transaction, '_id' | 'timestamp'>) => Promise<void>;
-  updateBalance: (amount: number) => Promise<void>;
-  updateKYC: (completed: boolean) => Promise<void>;
   updateProfile: (fullName: string, avatarFile?: File) => Promise<boolean>;
   fetchUser: () => Promise<void>;
   fetchTransactions: () => Promise<void>;
@@ -85,7 +82,6 @@ interface AppContextType {
   fetchAssets: () => Promise<void>;
   fetchLivePrices: () => Promise<void>;
   swapAssets: (fromAsset: string, toAsset: string, amount: number) => Promise<boolean>;
-  addAssets: (asset: string, amount: number) => Promise<boolean>;
   convertToAsset: (asset: string, amountUSD: number) => Promise<boolean>;
   sellAsset: (asset: string, amount: number) => Promise<boolean>;
   markNotificationRead: (id: string) => Promise<void>;
@@ -99,15 +95,17 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
+const EMPTY_ASSETS: Assets = {
+  BTC: 0, ETH: 0, SOL: 0, USDT: 0, ADA: 0, XRP: 0,
+  DOGE: 0, BNB: 0, LTC: 0, DOT: 0, TRX: 0, LINK: 0, MATIC: 0, SHIB: 0,
+};
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [assets, setAssets] = useState<Assets>({
-    BTC: 0, ETH: 0, SOL: 0, USDT: 0, ADA: 0, XRP: 0,
-    DOGE: 0, BNB: 0, LTC: 0, DOT: 0, TRX: 0, LINK: 0, MATIC: 0, SHIB: 0
-  });
+  const [assets, setAssets] = useState<Assets>({ ...EMPTY_ASSETS });
   const [livePrices, setLivePrices] = useState<Record<string, number>>({});
   const [passcodeVerified, setPasscodeVerified] = useState(false);
   const [lastActivity, setLastActivity] = useState<number>(Date.now());
@@ -131,6 +129,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }, 1000);
     return () => clearInterval(interval);
   }, [user?.hasPasscode, lastActivity]);
+
+  const logout = () => {
+    localStorage.removeItem('token');
+    setToken(null);
+    setUser(null);
+    setTransactions([]);
+    setNotifications([]);
+    setAssets({ ...EMPTY_ASSETS });
+    setLivePrices({});
+    setPasscodeVerified(false);
+    delete axios.defaults.headers.common['Authorization'];
+  };
 
   const fetchUser = async () => {
     if (!token) return;
@@ -164,7 +174,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!token) return;
     try {
       const res = await axios.get(`${API_URL}/user/assets`);
-      setAssets(res.data);
+      setAssets({ ...EMPTY_ASSETS, ...res.data });
     } catch (err) { console.error(err); }
   };
 
@@ -185,48 +195,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const userRes = await axios.get(`${API_URL}/user/me`);
       const loggedInUser = userRes.data;
       setUser(loggedInUser);
-      setPasscodeVerified(loggedInUser.hasPasscode ? false : true);
+      setPasscodeVerified(!loggedInUser.hasPasscode);
       fetchTransactions();
       fetchNotifications();
       fetchAssets();
       fetchLivePrices();
       return loggedInUser;
-    } catch (err) {
+    } catch (err: any) {
       console.error('Login failed:', err?.response?.data || err?.message);
       return null;
     }
   };
 
-  const signup = async (email: string, password: string, fullName: string): Promise<boolean> => {
-    try {
-      const res = await axios.post(`${API_URL}/auth/register`, { email, password, fullName });
-      const newToken = res.data.token;
-      if (!newToken) return false;
-      localStorage.setItem('token', newToken);
-      axios.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
-      setToken(newToken);
-      setPasscodeVerified(true);
-      await fetchUser();
-      return true;
-    } catch (err) {
-      console.error('Signup failed:', err?.response?.data || err?.message);
-      return false;
-    }
-  };
-
-  const logout = () => {
-    localStorage.removeItem('token');
-    setToken(null);
-    setUser(null);
-    setTransactions([]);
-    setNotifications([]);
-    setAssets({ BTC: 0, ETH: 0, SOL: 0, USDT: 0, ADA: 0, XRP: 0, DOGE: 0, BNB: 0, LTC: 0, DOT: 0, TRX: 0, LINK: 0, MATIC: 0, SHIB: 0 });
-    setLivePrices({});
-    setPasscodeVerified(false);
-    delete axios.defaults.headers.common['Authorization'];
-  };
-
-  // Passcode functions
   const setPasscode = async (passcode: string): Promise<boolean> => {
     try {
       const res = await axios.post(`${API_URL}/user/passcode/set`, { passcode });
@@ -247,7 +227,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return true;
       }
       return false;
-    } catch (err) { return false; }
+    } catch (err: any) {
+      const status = err?.response?.status;
+      const message = err?.response?.data?.error;
+      if (status === 401 && /invalid passcode/i.test(message || '')) return false;
+      if (status === 401) {
+        logout();
+        throw new Error('Session expired. Please log in again.');
+      }
+      if (!err?.response) {
+        throw new Error('Cannot reach the server. Check your connection and try again.');
+      }
+      throw new Error(message || 'Verification failed. Try again.');
+    }
   };
 
   const changePasscode = async (oldPasscode: string, newPasscode: string): Promise<boolean> => {
@@ -267,32 +259,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!token) return;
     try {
       const res = await axios.get(`${API_URL}/user/passcode/status`);
-      if (user && res.data.hasPasscode !== user.hasPasscode) {
-        setUser(prev => prev ? { ...prev, hasPasscode: res.data.hasPasscode } : prev);
-      }
-    } catch (err) { console.error(err); }
-  };
-
-  // ... (addTransaction, updateBalance, updateKYC, updateProfile, swapAssets, addAssets, convertToAsset, sellAsset, markNotificationRead, clearAllNotifications, fetchStakes, stake, unstake, saveWalletBackup, getWalletBackup)
-
-  const addTransaction = async (tx: Omit<Transaction, '_id' | 'timestamp'>) => {
-    try {
-      await axios.post(`${API_URL}/user/transaction`, tx);
-      fetchTransactions();
-    } catch (err) { console.error(err); }
-  };
-
-  const updateBalance = async (amount: number) => {
-    try {
-      await axios.post(`${API_URL}/user/balance`, { amount });
-      if (user) setUser({ ...user, balance: amount });
-    } catch (err) { console.error(err); }
-  };
-
-  const updateKYC = async (completed: boolean) => {
-    try {
-      await axios.post(`${API_URL}/user/kyc`, { completed });
-      if (user) setUser({ ...user, kycCompleted: completed });
+      setUser(prev => prev ? { ...prev, hasPasscode: !!res.data.hasPasscode } : prev);
     } catch (err) { console.error(err); }
   };
 
@@ -311,18 +278,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const res = await axios.post(`${API_URL}/user/swap`, { fromAsset, toAsset, amount });
       if (res.data.success) {
-        setAssets(res.data.assets);
-        return true;
-      }
-      return false;
-    } catch (err) { return false; }
-  };
-
-  const addAssets = async (asset: string, amount: number): Promise<boolean> => {
-    try {
-      const res = await axios.post(`${API_URL}/user/assets/add`, { asset, amount });
-      if (res.data.success) {
-        setAssets(res.data.assets);
+        setAssets(prev => ({ ...prev, ...res.data.assets }));
         return true;
       }
       return false;
@@ -334,7 +290,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const res = await axios.post(`${API_URL}/user/convert`, { asset, amount: amountUSD });
       if (res.data.success) {
         setUser(prev => prev ? { ...prev, balance: res.data.balance } : prev);
-        setAssets(res.data.assets);
+        setAssets(prev => ({ ...prev, ...res.data.assets }));
         return true;
       }
       return false;
@@ -346,7 +302,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const res = await axios.post(`${API_URL}/user/sell`, { asset, amount });
       if (res.data.success) {
         setUser(prev => prev ? { ...prev, balance: res.data.balance } : prev);
-        setAssets(res.data.assets);
+        setAssets(prev => ({ ...prev, ...res.data.assets }));
         return true;
       }
       return false;
@@ -412,23 +368,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    if (token) {
-      fetchUser();
-      fetchTransactions();
-      fetchNotifications();
-      fetchAssets();
-      fetchLivePrices();
-      fetchPasscodeStatus();
-    }
+    if (!token) return;
+    fetchUser();
+    fetchTransactions();
+    fetchNotifications();
+    fetchAssets();
+    fetchLivePrices();
+    fetchPasscodeStatus();
   }, []);
 
   const value: AppContextType = {
     user, token, transactions, notifications, assets, livePrices,
     passcodeVerified, setPasscodeVerified,
-    login, signup, logout, setPasscode, verifyPasscode, changePasscode, hasPasscode, fetchPasscodeStatus,
-    addTransaction, updateBalance, updateKYC, updateProfile,
+    login, logout, setPasscode, verifyPasscode, changePasscode, hasPasscode, fetchPasscodeStatus,
+    updateProfile,
     fetchUser, fetchTransactions, fetchNotifications, fetchAssets, fetchLivePrices,
-    swapAssets, addAssets, convertToAsset, sellAsset,
+    swapAssets, convertToAsset, sellAsset,
     markNotificationRead, clearAllNotifications,
     fetchStakes, stake, unstake, saveWalletBackup, getWalletBackup
   };

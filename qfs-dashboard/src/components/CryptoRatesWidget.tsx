@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { TrendingUp, TrendingDown } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 interface CryptoRate {
@@ -9,6 +9,23 @@ interface CryptoRate {
   change: number;
   trending: boolean;
 }
+
+const SYMBOL_NAMES: Record<string, string> = {
+  BTC: 'Bitcoin',
+  ETH: 'Ethereum',
+  SOL: 'Solana',
+  USDT: 'Tether',
+  ADA: 'Cardano',
+  XRP: 'Ripple',
+  DOGE: 'Dogecoin',
+  BNB: 'BNB',
+  LTC: 'Litecoin',
+  DOT: 'Polkadot',
+  TRX: 'TRON',
+  LINK: 'Chainlink',
+  MATIC: 'Polygon',
+  SHIB: 'Shiba Inu',
+};
 
 export function CryptoRatesWidget() {
   const { livePrices, fetchLivePrices } = useApp();
@@ -21,28 +38,11 @@ export function CryptoRatesWidget() {
 
   useEffect(() => {
     if (Object.keys(livePrices).length > 0) {
-      const symbolMap: Record<string, string> = {
-        BTC: 'Bitcoin',
-        ETH: 'Ethereum',
-        SOL: 'Solana',
-        USDT: 'Tether',
-        ADA: 'Cardano',
-        XRP: 'Ripple',
-        DOGE: 'Dogecoin',
-        BNB: 'BNB',
-        LTC: 'Litecoin',
-        DOT: 'Polkadot',
-        TRX: 'TRON',
-        LINK: 'Chainlink',
-        MATIC: 'Polygon',
-        SHIB: 'Shiba Inu'
-      };
-
       const newRates: CryptoRate[] = Object.keys(livePrices).map(symbol => ({
         symbol,
-        name: symbolMap[symbol] || symbol,
+        name: SYMBOL_NAMES[symbol] || symbol,
         price: livePrices[symbol] || 0,
-        change: 0, // We can't get 24h change from simple price, so we set 0 for now
+        change: 0,
         trending: true
       }));
 
@@ -51,54 +51,69 @@ export function CryptoRatesWidget() {
     }
   }, [livePrices]);
 
-  if (loading) {
-    return (
-      <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
-        <div className="animate-pulse space-y-3">
-          {[1,2,3,4,5,6].map(i => (
-            <div key={i} className="flex justify-between items-center">
-              <div className="h-10 w-24 bg-slate-200 dark:bg-slate-700 rounded"></div>
-              <div className="h-10 w-32 bg-slate-200 dark:bg-slate-700 rounded"></div>
+  return (
+    <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-ink">Live market</h2>
+          <p className="mt-0.5 text-xs text-muted">Spot prices for supported assets</p>
+        </div>
+        <div className="flex items-center gap-3 text-xs text-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Live
+          </span>
+          <button
+            onClick={() => fetchLivePrices()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-surface2"
+          >
+            <RefreshCw size={12} /> Refresh
+          </button>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="grid gap-1 sm:grid-cols-2">
+          {[1, 2, 3, 4, 5, 6].map(i => (
+            <div key={i} className="flex animate-pulse items-center justify-between px-3 py-3">
+              <div className="flex items-center gap-3">
+                <div className="h-9 w-9 rounded-full bg-surface2" />
+                <div className="space-y-1.5">
+                  <div className="h-3 w-14 rounded bg-surface2" />
+                  <div className="h-2.5 w-20 rounded bg-surface2" />
+                </div>
+              </div>
+              <div className="h-3 w-20 rounded bg-surface2" />
             </div>
           ))}
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
-      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <h3 className="text-slate-900 dark:text-white text-xl font-semibold">Live Crypto Rates</h3>
-        <div className="flex items-center gap-2 text-xs">
-          <button onClick={fetchLivePrices} className="text-blue-500 hover:text-blue-600">↻ Refresh</button>
-          <span className="text-slate-500">Updated: {new Date().toLocaleTimeString()}</span>
-          <div className="flex items-center gap-1 text-green-500">
-            <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-            Live
-          </div>
-        </div>
-      </div>
-      <div className="space-y-3">
-        {rates.map((rate) => (
-          <div key={rate.symbol} className="flex items-center justify-between rounded-lg bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors px-4 py-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold">
-                {rate.symbol[0]}
+      ) : rates.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
+          Market prices are unavailable right now. Try refreshing in a moment.
+        </p>
+      ) : (
+        <div className="grid gap-1 sm:grid-cols-2">
+          {rates.map((rate) => (
+            <div
+              key={rate.symbol}
+              className="flex items-center justify-between gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-surface2"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0052FF]/10 text-[11px] font-semibold text-[#0052FF] dark:text-[#8fb0ff]">
+                  {rate.symbol.slice(0, 3)}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-ink">{rate.symbol}</p>
+                  <p className="truncate text-xs text-muted">{rate.name}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-slate-900 dark:text-white font-semibold">{rate.symbol}</p>
-                <p className="text-slate-500 dark:text-slate-400 text-sm">{rate.name}</p>
-              </div>
-            </div>
-            <div className="text-right">
-              <p className="text-slate-900 dark:text-white font-semibold">
+              <p className="text-sm font-semibold tabular-nums text-ink">
                 ${rate.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,12 +1,12 @@
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { useApp } from '../context/AppContext';
 
-const COLORS = ['#f7931a', '#627eea', '#9945ff', '#26a17b', '#0033ad', '#23292f', '#f5af02', '#00c3ff', '#c0a16b', '#a855f7', '#ef4444', '#10b981', '#f97316', '#ec4899'];
+const COLORS = ['#0052FF', '#098551', '#F5A623', '#CF202F', '#7B61FF', '#00A3A3', '#F97316', '#64748b', '#0EA5E9', '#EC4899', '#84CC16', '#14B8A6', '#6366F1', '#A855F7'];
 
 export function PortfolioChart() {
   const { assets, livePrices } = useApp();
   const data = Object.entries(assets)
-    .filter(([_, amount]) => amount > 0)
+    .filter(([, amount]) => amount > 0)
     .map(([asset, amount]) => ({
       name: asset,
       value: amount * (livePrices[asset] || 0),
@@ -14,8 +14,8 @@ export function PortfolioChart() {
 
   if (data.length === 0) {
     return (
-      <div className="flex items-center justify-center h-full text-slate-500">
-        No assets to display
+      <div className="flex h-[300px] items-center justify-center rounded-xl border border-dashed border-line px-6 text-center text-sm text-muted">
+        Your allocation will appear here once you hold assets.
       </div>
     );
   }
@@ -31,15 +31,25 @@ export function PortfolioChart() {
             cx="50%"
             cy="50%"
             outerRadius={80}
-            innerRadius={40}
-            paddingAngle={5}
+            innerRadius={48}
+            paddingAngle={3}
+            stroke="none"
           >
             {data.map((_, index) => (
               <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
             ))}
           </Pie>
-          <Tooltip formatter={(value) => `$${value.toFixed(2)}`} />
-          <Legend verticalAlign="bottom" height={36} />
+          <Tooltip
+            formatter={(value) => `$${Number(value).toFixed(2)}`}
+            contentStyle={{
+              background: 'var(--surface)',
+              border: '1px solid var(--border)',
+              borderRadius: 12,
+              fontSize: 12,
+              color: 'var(--ink)',
+            }}
+          />
+          <Legend verticalAlign="bottom" height={36} wrapperStyle={{ fontSize: 12 }} />
         </PieChart>
       </ResponsiveContainer>
     </div>

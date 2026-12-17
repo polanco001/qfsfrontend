@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Check, Upload, Copy } from 'lucide-react';
+import { AlertCircle, Check, Copy, Loader2, Upload } from 'lucide-react';
+import { API_URL } from '../api';
 
 interface PaymentMethodModalProps {
   amount?: number;
@@ -15,15 +16,13 @@ interface PaymentMethod {
   icon: string;
 }
 
-const API_URL = import.meta.env.VITE_API_BASE_URL || 'https://qfsbackend-1.onrender.com';
-
 const METHOD_META = [
-  { id: 'btc',  name: 'Bitcoin',  symbol: 'BTC',  icon: '₿' },
-  { id: 'eth',  name: 'Ethereum', symbol: 'ETH',  icon: 'Ξ' },
-  { id: 'xrp',  name: 'Ripple',   symbol: 'XRP',  icon: '✕' },
-  { id: 'xlm',  name: 'Stellar',  symbol: 'XLM',  icon: 'X' },
-  { id: 'sol',  name: 'Solana',   symbol: 'SOL',  icon: '◎' },
-  { id: 'rave', name: 'Rave',     symbol: 'RAVE', icon: 'R' },
+  { id: 'btc', name: 'Bitcoin', symbol: 'BTC', icon: '₿' },
+  { id: 'eth', name: 'Ethereum', symbol: 'ETH', icon: 'Ξ' },
+  { id: 'xrp', name: 'Ripple', symbol: 'XRP', icon: '✕' },
+  { id: 'xlm', name: 'Stellar', symbol: 'XLM', icon: 'X' },
+  { id: 'sol', name: 'Solana', symbol: 'SOL', icon: '◎' },
+  { id: 'rave', name: 'Rave', symbol: 'RAVE', icon: 'R' },
 ];
 
 export function PaymentMethodModal({ amount, onClose, onComplete }: PaymentMethodModalProps) {
@@ -31,9 +30,11 @@ export function PaymentMethodModal({ amount, onClose, onComplete }: PaymentMetho
   const [screenshot, setScreenshot] = useState<File | null>(null);
   const [copied, setCopied] = useState(false);
   const [wallets, setWallets] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    fetch(`${API_URL}/api/settings`)
+    fetch(`${API_URL}/settings`)
       .then(r => r.json())
       .then(d => setWallets(d.wallets || {}))
       .catch(() => {});
@@ -55,113 +56,145 @@ export function PaymentMethodModal({ amount, onClose, onComplete }: PaymentMetho
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       setScreenshot(e.target.files[0]);
+      setError('');
     }
   };
 
   const handleSubmit = async () => {
+    setError('');
     if (!selectedMethod || !screenshot) {
-      alert('Please select a method and upload a screenshot');
+      setError('Please select a method and upload a screenshot.');
       return;
     }
     const token = localStorage.getItem('token');
     if (!token) {
-      alert('You must be logged in.');
+      setError('You must be logged in.');
       return;
     }
+    setSubmitting(true);
     const formData = new FormData();
     formData.append('screenshot', screenshot);
     formData.append('method', selectedMethod.symbol);
     formData.append('amount', amount?.toString() || '0');
 
     try {
-      const res = await fetch(`${API_URL}/api/user/payment/submit`, {
+      const res = await fetch(`${API_URL}/user/payment/submit`, {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
         body: formData,
       });
       const data = await res.json();
       if (res.ok) {
-        alert('✅ Payment submitted!');
         onComplete();
       } else {
-        alert(`❌ Error: ${data.error || 'Unknown error'}`);
+        setError(data.error || 'Payment submission failed.');
       }
     } catch (err) {
-      alert('Network error. Check your connection.');
+      setError('Network error. Check your connection.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
+  if (!selectedMethod) {
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-muted">
+          Select your preferred payment method{amount ? ` for $${amount.toLocaleString()}` : ''}.
+        </p>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          {paymentMethods.map((method) => (
+            <button
+              key={method.id}
+              onClick={() => { setSelectedMethod(method); setError(''); }}
+              disabled={!method.address}
+              className="qfs-card p-4 text-left transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface2 text-base font-semibold text-ink">
+                {method.icon}
+              </span>
+              <p className="mt-3 text-sm font-semibold text-ink">{method.symbol}</p>
+              <p className="text-xs text-muted">{method.name}</p>
+            </button>
+          ))}
+        </div>
+        {paymentMethods.every(m => !m.address) && (
+          <p className="text-center text-xs text-muted">No payment methods are available right now.</p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      {!selectedMethod ? (
-        <>
-          <p className="text-slate-600 dark:text-slate-400">
-            Select your preferred payment method{amount ? ` for $${amount.toLocaleString()}` : ''}
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            {paymentMethods.map((method) => (
-              <button
-                key={method.id}
-                onClick={() => setSelectedMethod(method)}
-                disabled={!method.address}
-                className="p-4 rounded-lg border-2 border-slate-200 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-500 transition-all bg-white dark:bg-slate-900 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <div className="text-3xl mb-2">{method.icon}</div>
-                <p className="text-slate-900 dark:text-white font-semibold">{method.symbol}</p>
-                <p className="text-slate-500 dark:text-slate-400 text-xs">{method.name}</p>
-              </button>
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-800">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-2xl">{selectedMethod.icon}</span>
-              <div>
-                <p className="text-slate-900 dark:text-white font-semibold">{selectedMethod.name}</p>
-                {amount && <p className="text-slate-600 dark:text-slate-400 text-sm">Amount: ${amount.toLocaleString()}</p>}
-              </div>
-            </div>
-          </div>
-          <div>
-            <label className="block text-slate-700 dark:text-slate-300 text-sm font-medium mb-2">Wallet Address</label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={selectedMethod.address}
-                readOnly
-                className="flex-1 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white text-sm"
-              />
-              <button onClick={handleCopyAddress} className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors flex items-center gap-2">
-                {copied ? <Check size={16} /> : <Copy size={16} />}
-                {copied ? 'Copied!' : 'Copy'}
-              </button>
-            </div>
-            <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">Send payment to this address</p>
-          </div>
-          <div>
-            <label className="block text-slate-700 dark:text-slate-300 text-sm font-medium mb-2">Upload Payment Screenshot</label>
-            <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-lg cursor-pointer hover:border-blue-500 dark:hover:border-blue-500 transition-colors bg-slate-50 dark:bg-slate-900">
-              <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                <Upload className="text-slate-400 mb-2" size={32} />
-                <p className="text-sm text-slate-600 dark:text-slate-400">
-                  {screenshot ? screenshot.name : 'Click to upload screenshot'}
-                </p>
-              </div>
-              <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
-            </label>
-          </div>
-          <div className="flex gap-3">
-            <button onClick={() => setSelectedMethod(null)} className="flex-1 py-3 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-              Change Method
-            </button>
-            <button onClick={handleSubmit} disabled={!screenshot} className="flex-1 py-3 rounded-lg bg-green-600 hover:bg-green-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 text-white font-semibold transition-colors">
-              Submit Payment
-            </button>
-          </div>
-        </>
+      <div className="flex items-center gap-3 rounded-xl border border-line bg-surface2 p-3.5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-base font-semibold text-ink">
+          {selectedMethod.icon}
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-ink">{selectedMethod.name}</p>
+          {amount ? <p className="text-xs text-muted">Amount due: ${amount.toLocaleString()}</p> : null}
+        </div>
+      </div>
+
+      <div>
+        <label htmlFor="payment-wallet-address" className="qfs-label">Wallet address</label>
+        <div className="flex gap-2">
+          <input
+            id="payment-wallet-address"
+            type="text"
+            value={selectedMethod.address}
+            readOnly
+            className="qfs-input flex-1 font-mono text-xs"
+          />
+          <button onClick={handleCopyAddress} className="qfs-btn qfs-btn-secondary shrink-0 !px-3.5">
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+        <p className="mt-1.5 text-xs text-muted">Send the exact amount to this address.</p>
+      </div>
+
+      <div>
+        <span className="qfs-label">Payment screenshot</span>
+        <label className={`flex h-28 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-4 text-center transition-colors ${
+          screenshot
+            ? 'border-emerald-300 bg-emerald-50/60 dark:border-emerald-900/60 dark:bg-emerald-950/20'
+            : 'border-line bg-surface2 hover:border-primary'
+        }`}>
+          <Upload size={19} className="text-muted" />
+          <span className="max-w-full truncate text-sm font-medium text-ink">
+            {screenshot ? screenshot.name : 'Click to upload screenshot'}
+          </span>
+          <span className="text-xs text-muted">{screenshot ? 'Click to change' : 'PNG or JPG'}</span>
+          <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+        </label>
+      </div>
+
+      {error && (
+        <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+          <AlertCircle size={14} className="mt-0.5 shrink-0" />
+          <span>{error}</span>
+        </div>
       )}
+
+      <div className="flex gap-2.5">
+        <button
+          onClick={() => { setSelectedMethod(null); setError(''); }}
+          disabled={submitting}
+          className="qfs-btn qfs-btn-secondary flex-1"
+        >
+          Change method
+        </button>
+        <button
+          onClick={handleSubmit}
+          disabled={!screenshot || submitting}
+          className="qfs-btn qfs-btn-primary flex-1"
+        >
+          {submitting && <Loader2 size={15} className="animate-spin" />}
+          {submitting ? 'Submitting...' : 'Submit payment'}
+        </button>
+      </div>
     </div>
   );
 }

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export function SellCryptoModal({ onClose }: { onClose: () => void }) {
-  const { user, assets, sellAsset } = useApp();
+  const { assets, sellAsset } = useApp();
   const [asset, setAsset] = useState('BTC');
   const [amount, setAmount] = useState('');
   const [loading, setLoading] = useState(false);
@@ -18,54 +18,60 @@ export function SellCryptoModal({ onClose }: { onClose: () => void }) {
     const success = await sellAsset(asset, parseFloat(amount));
     setLoading(false);
     if (success) {
-      alert('Sold successfully!');
       onClose();
     } else {
-      setError('Failed to sell. Try again.');
+      setError('Failed to sell. Please try again.');
     }
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-bold">Sell Crypto</h3>
-        <button onClick={onClose} className="p-1 rounded-full hover:bg-slate-100"><X size={18} /></button>
-      </div>
-
+    <div className="space-y-5">
       {assetKeys.length === 0 ? (
-        <p className="text-slate-500">You have no crypto to sell.</p>
+        <p className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
+          You have no crypto assets to sell yet.
+        </p>
       ) : (
         <>
           <div>
-            <label className="block text-sm font-medium mb-1">Asset</label>
+            <label htmlFor="sell-asset" className="qfs-label">Asset</label>
             <select
+              id="sell-asset"
               value={asset}
               onChange={(e) => setAsset(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+              className="qfs-input cursor-pointer"
             >
               {assetKeys.map(key => <option key={key}>{key}</option>)}
             </select>
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Amount to Sell</label>
+            <label htmlFor="sell-amount" className="qfs-label">Amount to sell</label>
             <input
+              id="sell-amount"
               type="number"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder={`Available: ${assets[asset]}`}
-              className="w-full px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+              placeholder="0.00"
+              className="qfs-input"
             />
+            <p className="mt-1.5 text-xs text-muted">
+              Available: <span className="font-semibold text-ink">{assets[asset as keyof typeof assets]} {asset}</span>
+            </p>
           </div>
 
-          {error && <p className="text-red-500 text-sm">{error}</p>}
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+              {error}
+            </div>
+          )}
 
           <button
             onClick={handleSell}
             disabled={loading || !amount || parseFloat(amount) <= 0}
-            className="w-full py-3 bg-green-600 hover:bg-green-700 disabled:bg-slate-400 text-white rounded-lg font-semibold"
+            className="qfs-btn qfs-btn-primary w-full py-3"
           >
-            {loading ? 'Selling...' : 'Sell'}
+            {loading && <Loader2 size={15} className="animate-spin" />}
+            {loading ? 'Selling...' : `Sell ${asset}`}
           </button>
         </>
       )}

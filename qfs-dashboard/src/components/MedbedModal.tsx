@@ -1,6 +1,6 @@
 import {
   ShoppingCart, Calendar, Activity, Sparkles,
-  Stethoscope, ClipboardList, Heart, ArrowLeft
+  Stethoscope, ClipboardList, Heart, ArrowLeft, AlertCircle
 } from 'lucide-react';
 import { useState } from 'react';
 import PaymentMethodModal from './PaymentMethodModal';
@@ -11,6 +11,13 @@ interface MedbedModalProps {
 
 type SessionType = 'fullbody' | 'postsurgical' | 'consultation' | 'customize';
 
+const SESSIONS: { id: SessionType; name: string; description: string; icon: typeof Heart }[] = [
+  { id: 'fullbody', name: 'Full Body Therapy', description: 'Complete relaxation & energy alignment', icon: Heart },
+  { id: 'postsurgical', name: 'Post-Surgical Therapy', description: 'Accelerate recovery & reduce scar tissue', icon: Stethoscope },
+  { id: 'consultation', name: 'Consultation', description: 'Discuss personalized healing plan', icon: ClipboardList },
+  { id: 'customize', name: 'Customize Plan', description: 'Tailored to your specific needs', icon: Sparkles },
+];
+
 export function MedbedModal({ onClose }: MedbedModalProps) {
   const [selectedAction, setSelectedAction] = useState<'buy' | 'book' | null>(null);
   const [selectedSession, setSelectedSession] = useState<SessionType | null>(null);
@@ -20,46 +27,45 @@ export function MedbedModal({ onClose }: MedbedModalProps) {
   const [sessionTime, setSessionTime] = useState('');
   const [medbedCardId, setMedbedCardId] = useState('');
   const [cardIdError, setCardIdError] = useState('');
+  const [formError, setFormError] = useState('');
 
-  // Medbed card design preview
   const medbedCardPreview = (name: string) => (
-    <div className="w-full h-40 bg-gradient-to-br from-emerald-600 to-teal-800 rounded-xl p-4 text-white shadow-xl flex flex-col justify-between relative overflow-hidden">
-      <div className="absolute top-0 right-0 w-20 h-20 bg-white/10 rounded-full blur-xl" />
-      <div className="flex justify-between items-start">
-        <span className="text-xs font-mono opacity-80">MEDBED</span>
-        <Activity size={18} className="opacity-80" />
+    <div className="relative flex h-40 w-full flex-col justify-between overflow-hidden rounded-xl border border-white/10 bg-[#111827] p-4 text-white shadow-md">
+      <div className="flex items-start justify-between">
+        <span className="text-xs font-medium tracking-wide text-white/70">MEDBED</span>
+        <Activity size={18} className="text-white/70" />
       </div>
       <div>
-        <p className="text-sm font-bold tracking-wider">•••• •••• •••• 6624</p>
-        <p className="text-[10px] mt-1">VALID THRU 12/29</p>
-        {name && <p className="text-xs font-semibold mt-2 uppercase">{name}</p>}
+        <p className="text-sm font-semibold tracking-[0.18em]">•••• •••• •••• 6624</p>
+        <p className="mt-1 text-[10px] text-white/60">VALID THRU 12/29</p>
+        {name && <p className="mt-2 truncate text-xs font-semibold uppercase tracking-wide">{name}</p>}
       </div>
-      <div className="flex justify-between items-end">
-        <span className="text-xs font-bold">HEALING ACCESS</span>
-        <span className="text-xs font-mono">MED</span>
+      <div className="flex items-end justify-between">
+        <span className="text-[11px] font-semibold tracking-wide text-white/80">HEALING ACCESS</span>
+        <span className="font-mono text-[11px] text-white/60">MED</span>
       </div>
     </div>
   );
 
-  // Secret validation: 11 digits, ends with 042
   const validateCardId = (id: string): boolean => {
     const cleaned = id.replace(/\s/g, '');
     if (cleaned.length !== 11) return false;
     if (!/^\d{11}$/.test(cleaned)) return false;
-    if (!cleaned.endsWith('042')) return false;   // secret rule
+    if (!cleaned.endsWith('042')) return false;
     return true;
   };
 
   const handleCardIdChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value.replace(/\D/g, '').slice(0, 11);
     setMedbedCardId(value);
-    
+    setFormError('');
+
     if (value.length === 0) {
       setCardIdError('');
     } else if (value.length < 11) {
       setCardIdError('Card ID must be exactly 11 digits');
     } else if (value.length === 11 && !validateCardId(value)) {
-      setCardIdError('Invalid Card ID');    // generic, doesn't reveal rule
+      setCardIdError('Invalid Card ID');
     } else {
       setCardIdError('');
     }
@@ -69,219 +75,81 @@ export function MedbedModal({ onClose }: MedbedModalProps) {
 
   const handleProceedToPayment = () => {
     if (!cardholderName.trim()) {
-      alert('Please enter the cardholder name');
+      setFormError('Please enter the cardholder name.');
       return;
     }
+    setFormError('');
     setShowPayment(true);
   };
 
   const handleBookProceedToPayment = () => {
     if (!selectedSession) {
-      alert('Please select a session type');
+      setFormError('Please select a session type.');
       return;
     }
     if (!sessionDate || !sessionTime) {
-      alert('Please select both date and time');
+      setFormError('Please select both date and time.');
       return;
     }
     if (!isValidCardId) {
-      alert('Please enter a valid 11-digit Medbed Card ID');
+      setFormError('Please enter a valid 11-digit Medbed Card ID.');
       return;
     }
+    setFormError('');
     setShowPayment(true);
   };
 
   const handlePaymentComplete = () => {
-    alert('✅ Payment under review. Our team will review your payment and process your order shortly.');
     onClose();
   };
 
   if (showPayment) {
-    return (
-      <PaymentMethodModal
-        onClose={onClose}
-        onComplete={handlePaymentComplete}
-      />
-    );
+    return <PaymentMethodModal onClose={onClose} onComplete={handlePaymentComplete} />;
   }
 
-  // ---------- BUY FLOW ----------
-  if (selectedAction === 'buy' && !showPayment) {
-    return (
-      <div className="space-y-5 animate-in fade-in duration-300">
-        <button
-          onClick={() => setSelectedAction(null)}
-          className="flex items-center gap-1 text-sm text-slate-300 hover:text-white transition-colors"
-        >
-          <ArrowLeft size={16} /> Back
-        </button>
-        <div className="bg-white/10 backdrop-blur-md border border-white/10 rounded-2xl p-6">
-          <div className="flex flex-col gap-6">
-            <div className="w-full max-w-xs mx-auto">{medbedCardPreview(cardholderName)}</div>
-            <div>
-              <h3 className="text-white text-xl font-bold">Medbed Machine</h3>
-              <p className="text-slate-300 text-sm mt-1">
-                Advanced healing technology for home use – includes Medbed access card
-              </p>
-              <div className="mt-5">
-                <label className="block text-slate-200 text-sm font-medium mb-1">
-                  Cardholder Name
-                </label>
-                <input
-                  type="text"
-                  value={cardholderName}
-                  onChange={(e) => setCardholderName(e.target.value.toUpperCase())}
-                  placeholder="JOHN DOE"
-                  className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/10 text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent uppercase tracking-wider transition-all"
-                />
-              </div>
-              <button
-                onClick={handleProceedToPayment}
-                disabled={!cardholderName.trim()}
-                className="mt-5 w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 disabled:from-slate-600 disabled:to-slate-700 text-white font-semibold transition-all active:scale-[0.98] shadow-lg shadow-emerald-600/20"
-              >
-                Proceed to Payment
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const backButton = (onClick: () => void) => (
+    <button
+      onClick={onClick}
+      className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-ink"
+    >
+      <ArrowLeft size={15} /> Back
+    </button>
+  );
 
-  // ---------- BOOK SESSION TYPE ----------
-  if (selectedAction === 'book' && !selectedSession) {
-    return (
-      <div className="space-y-5 animate-in fade-in duration-300">
-        <button
-          onClick={() => setSelectedAction(null)}
-          className="flex items-center gap-1 text-sm text-slate-300 hover:text-white transition-colors"
-        >
-          <ArrowLeft size={16} /> Back
-        </button>
-        <p className="text-slate-300 text-center text-sm tracking-wide">SELECT SESSION TYPE</p>
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            onClick={() => setSelectedSession('fullbody')}
-            className="p-4 rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md hover:bg-white/10 hover:border-emerald-500/50 transition-all group text-center"
-          >
-            <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-emerald-500/10 flex items-center justify-center group-hover:bg-emerald-500/20 transition-all">
-              <Heart className="text-emerald-400" size={24} />
-            </div>
-            <span className="font-semibold text-white">Full Body Therapy</span>
-            <p className="text-xs text-slate-400 mt-1">Complete relaxation & energy alignment</p>
-          </button>
-          <button
-            onClick={() => setSelectedSession('postsurgical')}
-            className="p-4 rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md hover:bg-white/10 hover:border-blue-500/50 transition-all group text-center"
-          >
-            <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-blue-500/10 flex items-center justify-center group-hover:bg-blue-500/20 transition-all">
-              <Stethoscope className="text-blue-400" size={24} />
-            </div>
-            <span className="font-semibold text-white">Post‑Surgical Therapy</span>
-            <p className="text-xs text-slate-400 mt-1">Accelerate recovery & reduce scar tissue</p>
-          </button>
-          <button
-            onClick={() => setSelectedSession('consultation')}
-            className="p-4 rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md hover:bg-white/10 hover:border-purple-500/50 transition-all group text-center"
-          >
-            <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-purple-500/10 flex items-center justify-center group-hover:bg-purple-500/20 transition-all">
-              <ClipboardList className="text-purple-400" size={24} />
-            </div>
-            <span className="font-semibold text-white">Consultation</span>
-            <p className="text-xs text-slate-400 mt-1">Discuss personalized healing plan</p>
-          </button>
-          <button
-            onClick={() => setSelectedSession('customize')}
-            className="p-4 rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md hover:bg-white/10 hover:border-amber-500/50 transition-all group text-center"
-          >
-            <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-amber-500/10 flex items-center justify-center group-hover:bg-amber-500/20 transition-all">
-              <Sparkles className="text-amber-400" size={24} />
-            </div>
-            <span className="font-semibold text-white">Customize Plan</span>
-            <p className="text-xs text-slate-400 mt-1">Tailored to your specific needs</p>
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const errorBanner = formError ? (
+    <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+      <AlertCircle size={14} className="mt-0.5 shrink-0" />
+      <span>{formError}</span>
+    </div>
+  ) : null;
 
-  // ---------- BOOK DETAILS (date/time + secret card ID) ----------
-  if (selectedAction === 'book' && selectedSession && !showPayment) {
-    const sessionName = 
-      selectedSession === 'fullbody' ? 'Full Body Therapy' :
-      selectedSession === 'postsurgical' ? 'Post‑Surgical Therapy' :
-      selectedSession === 'consultation' ? 'Consultation' : 'Customize Plan';
-    
+  if (selectedAction === 'buy') {
     return (
-      <div className="space-y-5 animate-in fade-in duration-300">
-        <button
-          onClick={() => setSelectedSession(null)}
-          className="flex items-center gap-1 text-sm text-slate-300 hover:text-white transition-colors"
-        >
-          <ArrowLeft size={16} /> Back
-        </button>
-        <div className="bg-white/10 backdrop-blur-md border border-white/10 rounded-2xl p-6">
-          <div className="space-y-5">
-            <div className="text-center">
-              <h3 className="text-white text-xl font-bold">{sessionName}</h3>
-              <p className="text-slate-300 text-sm">Please provide booking details</p>
-            </div>
-            {/* Card ID – secret validation */}
-            <div>
-              <label className="block text-slate-200 text-sm font-medium mb-2">
-                Medbed Card ID <span className="text-red-400">*</span>
-              </label>
+      <div className="space-y-4">
+        {backButton(() => { setSelectedAction(null); setFormError(''); })}
+        <div className="qfs-card p-5">
+          <div className="mx-auto max-w-xs">{medbedCardPreview(cardholderName)}</div>
+          <div className="mt-5">
+            <h3 className="text-base font-semibold text-ink">Medbed Machine</h3>
+            <p className="mt-1 text-sm leading-relaxed text-muted">
+              Advanced healing technology for home use — includes Medbed access card.
+            </p>
+            <div className="mt-4">
+              <label htmlFor="medbed-cardholder" className="qfs-label">Cardholder name</label>
               <input
+                id="medbed-cardholder"
                 type="text"
-                value={medbedCardId}
-                onChange={handleCardIdChange}
-                placeholder="Enter your 11‑digit Card ID"
-                inputMode="numeric"
-                maxLength={11}
-                className={`w-full px-4 py-3 rounded-xl bg-white/10 border text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all ${
-                  medbedCardId.length === 0
-                    ? 'border-white/10 focus:ring-blue-500'
-                    : isValidCardId
-                    ? 'border-emerald-500/50 focus:ring-emerald-500'
-                    : 'border-red-500/50 focus:ring-red-500'
-                }`}
+                value={cardholderName}
+                onChange={(e) => { setCardholderName(e.target.value.toUpperCase()); setFormError(''); }}
+                placeholder="JOHN DOE"
+                className="qfs-input uppercase tracking-wide"
               />
-              <div className="flex items-center justify-between mt-1.5">
-                <p className={`text-xs ${cardIdError ? 'text-red-400' : 'text-transparent'}`}>
-                  {cardIdError || ' '}
-                </p>
-                <p className="text-xs text-slate-400">{medbedCardId.length}/11 digits</p>
-              </div>
-              {/* No hint about "042" */}
-              <p className="text-xs text-slate-400 mt-1">
-                Enter your 11‑digit Medbed Card ID
-              </p>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-slate-200 text-sm font-medium mb-2">Session Date</label>
-                <input
-                  type="date"
-                  value={sessionDate}
-                  onChange={(e) => setSessionDate(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/10 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all [color-scheme:dark]"
-                />
-              </div>
-              <div>
-                <label className="block text-slate-200 text-sm font-medium mb-2">Session Time</label>
-                <input
-                  type="time"
-                  value={sessionTime}
-                  onChange={(e) => setSessionTime(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/10 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all [color-scheme:dark]"
-                />
-              </div>
-            </div>
+            {formError && <div className="mt-4">{errorBanner}</div>}
             <button
-              onClick={handleBookProceedToPayment}
-              disabled={!sessionDate || !sessionTime || !isValidCardId}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 disabled:from-slate-600 disabled:to-slate-700 text-white font-semibold transition-all active:scale-[0.98] shadow-lg shadow-blue-600/20"
+              onClick={handleProceedToPayment}
+              disabled={!cardholderName.trim()}
+              className="qfs-btn qfs-btn-primary mt-4 w-full py-3"
             >
               Proceed to Payment
             </button>
@@ -291,30 +159,140 @@ export function MedbedModal({ onClose }: MedbedModalProps) {
     );
   }
 
-  // ---------- INITIAL CHOICE ----------
-  return (
-    <div className="space-y-5 animate-in fade-in duration-300">
-      <p className="text-slate-300 text-center text-sm tracking-wide">CHOOSE AN ACTION</p>
-      <div className="grid grid-cols-2 gap-4">
-        <button
-          onClick={() => setSelectedAction('buy')}
-          className="p-6 rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md hover:bg-white/10 hover:border-emerald-500/50 transition-all group text-center"
-        >
-          <div className="w-14 h-14 mx-auto mb-3 rounded-full bg-emerald-500/10 flex items-center justify-center group-hover:bg-emerald-500/20 transition-all">
-            <ShoppingCart className="text-emerald-400" size={28} />
+  if (selectedAction === 'book' && !selectedSession) {
+    return (
+      <div className="space-y-4">
+        {backButton(() => { setSelectedAction(null); setFormError(''); })}
+        <div>
+          <h3 className="text-base font-semibold text-ink">Select session type</h3>
+          <p className="mt-0.5 text-xs text-muted">Choose the type of session you would like to book.</p>
+        </div>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {SESSIONS.map((session) => {
+            const Icon = session.icon;
+            return (
+              <button
+                key={session.id}
+                onClick={() => { setSelectedSession(session.id); setFormError(''); }}
+                className="qfs-card p-4 text-left transition-colors hover:border-primary"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-primary dark:bg-blue-950/50">
+                  <Icon size={20} />
+                </span>
+                <span className="mt-3 block text-sm font-semibold text-ink">{session.name}</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-muted">{session.description}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  if (selectedAction === 'book' && selectedSession) {
+    const sessionName = SESSIONS.find(s => s.id === selectedSession)?.name || '';
+    return (
+      <div className="space-y-4">
+        {backButton(() => { setSelectedSession(null); setFormError(''); })}
+        <div className="qfs-card p-5">
+          <div className="mb-4">
+            <h3 className="text-base font-semibold text-ink">{sessionName}</h3>
+            <p className="mt-0.5 text-xs text-muted">Provide your booking details below.</p>
           </div>
-          <p className="text-white font-semibold">Buy Machine</p>
-          <p className="text-slate-400 text-xs mt-1">Purchase Medbed device</p>
+
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="medbed-card-id" className="qfs-label">
+                Medbed Card ID <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="medbed-card-id"
+                type="text"
+                value={medbedCardId}
+                onChange={handleCardIdChange}
+                placeholder="Enter your 11-digit Card ID"
+                inputMode="numeric"
+                maxLength={11}
+                className={`qfs-input ${
+                  medbedCardId.length === 0
+                    ? ''
+                    : isValidCardId
+                    ? '!border-emerald-500'
+                    : '!border-red-400'
+                }`}
+              />
+              <div className="mt-1.5 flex items-center justify-between gap-2">
+                <p className={`text-xs ${cardIdError ? 'text-red-600 dark:text-red-400' : 'text-muted'}`}>
+                  {cardIdError || 'Enter your 11-digit Medbed Card ID.'}
+                </p>
+                <p className="shrink-0 text-xs tabular-nums text-muted">{medbedCardId.length}/11 digits</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="medbed-date" className="qfs-label">Session date</label>
+                <input
+                  id="medbed-date"
+                  type="date"
+                  value={sessionDate}
+                  onChange={(e) => { setSessionDate(e.target.value); setFormError(''); }}
+                  className="qfs-input"
+                />
+              </div>
+              <div>
+                <label htmlFor="medbed-time" className="qfs-label">Session time</label>
+                <input
+                  id="medbed-time"
+                  type="time"
+                  value={sessionTime}
+                  onChange={(e) => { setSessionTime(e.target.value); setFormError(''); }}
+                  className="qfs-input"
+                />
+              </div>
+            </div>
+
+            {formError && errorBanner}
+
+            <button
+              onClick={handleBookProceedToPayment}
+              disabled={!sessionDate || !sessionTime || !isValidCardId}
+              className="qfs-btn qfs-btn-primary w-full py-3"
+            >
+              Proceed to Payment
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h3 className="text-base font-semibold text-ink">Choose an action</h3>
+        <p className="mt-0.5 text-xs text-muted">Purchase a Medbed machine or book a healing session.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          onClick={() => { setSelectedAction('buy'); setFormError(''); }}
+          className="qfs-card p-5 text-left transition-colors hover:border-primary"
+        >
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-primary dark:bg-blue-950/50">
+            <ShoppingCart size={21} />
+          </span>
+          <span className="mt-4 block text-sm font-semibold text-ink">Buy Machine</span>
+          <span className="mt-0.5 block text-xs leading-relaxed text-muted">Purchase a Medbed device</span>
         </button>
         <button
-          onClick={() => setSelectedAction('book')}
-          className="p-6 rounded-2xl border border-white/10 bg-white/5 backdrop-blur-md hover:bg-white/10 hover:border-blue-500/50 transition-all group text-center"
+          onClick={() => { setSelectedAction('book'); setFormError(''); }}
+          className="qfs-card p-5 text-left transition-colors hover:border-primary"
         >
-          <div className="w-14 h-14 mx-auto mb-3 rounded-full bg-blue-500/10 flex items-center justify-center group-hover:bg-blue-500/20 transition-all">
-            <Calendar className="text-blue-400" size={28} />
-          </div>
-          <p className="text-white font-semibold">Book Session</p>
-          <p className="text-slate-400 text-xs mt-1">Schedule healing session</p>
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-primary dark:bg-blue-950/50">
+            <Calendar size={21} />
+          </span>
+          <span className="mt-4 block text-sm font-semibold text-ink">Book Session</span>
+          <span className="mt-0.5 block text-xs leading-relaxed text-muted">Schedule a healing session</span>
         </button>
       </div>
     </div>

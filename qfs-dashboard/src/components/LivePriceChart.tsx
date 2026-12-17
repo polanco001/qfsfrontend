@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
 
 interface LivePriceChartProps {
   onClose: () => void;
@@ -23,7 +22,7 @@ const ASSETS = [
   { symbol: 'SHIB', name: 'Shiba Inu' },
 ];
 
-export function LivePriceChart({ onClose, defaultSymbol = 'BTC' }: LivePriceChartProps) {
+export function LivePriceChart({ defaultSymbol = 'BTC' }: LivePriceChartProps) {
   const [selectedSymbol, setSelectedSymbol] = useState(defaultSymbol);
 
   const asset = ASSETS.find(a => a.symbol === selectedSymbol) || ASSETS[0];
@@ -47,29 +46,20 @@ export function LivePriceChart({ onClose, defaultSymbol = 'BTC' }: LivePriceChar
     };
 
     const tradingViewSymbol = symbolMap[symbol] || 'BINANCE:BTCUSDT';
-    return `https://www.tradingview.com/widgetembed/?frameElementId=tradingview_widget&symbol=${tradingViewSymbol}&interval=D&hidesidetoolbar=0&symboledit=1&saveimage=1&toolbarbg=f1f3f6&studies=%5B%5D&theme=dark&style=1&timezone=Etc%2FUTC&withdateranges=1&studies_overrides=%7B%7D&overrides=%7B%7D&enabled_features=%5B%5D&disabled_features=%5B%5D&locale=en&utm_source=&utm_medium=widget_new&utm_campaign=chart&utm_term=${tradingViewSymbol}`;
+    return `https://www.tradingview.com/widgetembed/?frameElementId=tradingview_widget&symbol=${tradingViewSymbol}&interval=D&hidesidetoolbar=0&symboledit=1&saveimage=1&toolbarbg=fafaf7&studies=%5B%5D&theme=light&style=1&timezone=Etc%2FUTC&withdateranges=1&studies_overrides=%7B%7D&overrides=%7B%7D&enabled_features=%5B%5D&disabled_features=%5B%5D&locale=en&utm_source=&utm_medium=widget_new&utm_campaign=chart&utm_term=${tradingViewSymbol}`;
   };
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Live Price Chart</h3>
-        <button onClick={onClose} className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700">
-          <X size={18} />
-        </button>
-      </div>
-
-      {/* Asset Selector */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {ASSETS.map(a => (
           <button
             key={a.symbol}
             onClick={() => setSelectedSymbol(a.symbol)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+            className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
               selectedSymbol === a.symbol
-                ? 'bg-blue-600 text-white'
-                : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
+                ? 'bg-primary text-white dark:text-[#0a0b0d]'
+                : 'bg-surface2 text-muted hover:text-ink'
             }`}
           >
             {a.symbol}
@@ -77,20 +67,18 @@ export function LivePriceChart({ onClose, defaultSymbol = 'BTC' }: LivePriceChar
         ))}
       </div>
 
-      {/* TradingView Chart */}
-      <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
+      <div className="overflow-hidden rounded-xl border border-line bg-surface">
         <iframe
           src={getChartSrc(selectedSymbol)}
-          className="w-full h-[500px]"
+          className="h-[460px] w-full"
           frameBorder="0"
           allowFullScreen
           title={`${selectedSymbol} Price Chart`}
         />
       </div>
 
-      {/* Info */}
-      <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-        Live chart for {asset.name} ({asset.symbol}) - Powered by TradingView
+      <p className="text-center text-xs text-muted">
+        Live chart for {asset.name} ({asset.symbol}) · Powered by TradingView
       </p>
     </div>
   );
