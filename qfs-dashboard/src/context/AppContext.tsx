@@ -188,9 +188,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const login = async (email: string, password: string): Promise<User> => {
+    const authClient = axios.create();
+    const sendLogin = () => authClient.post(
+      `${API_URL}/auth/login`,
+      new URLSearchParams({ email: email.trim(), password }),
+      {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        timeout: 30000,
+      },
+    );
+
     let res;
     try {
-      res = await axios.post(`${API_URL}/auth/login`, { email: email.trim(), password });
+      try {
+        res = await sendLogin();
+      } catch (firstErr: any) {
+        if (firstErr?.response) throw firstErr;
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        res = await sendLogin();
+      }
     } catch (err: any) {
       const status = err?.response?.status;
       const serverError = err?.response?.data?.error;
