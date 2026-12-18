@@ -24,6 +24,8 @@ export function ChatWidget() {
   const [editMessageId, setEditMessageId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
 
   useEffect(() => {
     if (!user || !token) return;
@@ -35,20 +37,25 @@ export function ChatWidget() {
       .then(data => setMessages(Array.isArray(data) ? data : []))
       .catch(() => setMessages([]));
 
-    const newSocket = io(SOCKET_URL, { auth: { token } });
+    const newSocket = io(SOCKET_URL, { auth: { token }, autoConnect: false });
     setSocket(newSocket);
+    const connectTimer = window.setTimeout(() => newSocket.connect(), 0);
 
     newSocket.on('newMessage', (msg: Message) => {
-      setMessages(prev => [...prev, msg]);
-      if (!open) setUnread(prev => prev + 1);
+      setMessages(prev => prev.some(m => m._id === msg._id) ? prev : [...prev, msg]);
+      if (!openRef.current) setUnread(prev => prev + 1);
     });
 
     newSocket.on('messageEdited', (updatedMsg: Message) => {
       setMessages(prev => prev.map(m => m._id === updatedMsg._id ? updatedMsg : m));
     });
 
-    return () => { newSocket.disconnect(); };
-  }, [user, token, open]);
+    return () => {
+      window.clearTimeout(connectTimer);
+      newSocket.disconnect();
+      setSocket(null);
+    };
+  }, [user, token]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

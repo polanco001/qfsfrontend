@@ -15,8 +15,9 @@ export function AdminChatPanel() {
 
   useEffect(() => {
     if (!token) return;
-    const newSocket = io(SOCKET_URL, { auth: { token } });
+    const newSocket = io(SOCKET_URL, { auth: { token }, autoConnect: false });
     setSocket(newSocket);
+    const connectTimer = window.setTimeout(() => newSocket.connect(), 0);
     newSocket.on('newMessage', (msg: any) => {
       setMessages(prev => {
         if (prev.find(m => m._id === msg._id)) return prev;
@@ -26,7 +27,11 @@ export function AdminChatPanel() {
     newSocket.on('messageEdited', (updatedMsg: any) => {
       setMessages(prev => prev.map(m => m._id === updatedMsg._id ? updatedMsg : m));
     });
-    return () => { newSocket.disconnect(); };
+    return () => {
+      window.clearTimeout(connectTimer);
+      newSocket.disconnect();
+      setSocket(null);
+    };
   }, [token]);
 
   useEffect(() => {
