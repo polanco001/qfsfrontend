@@ -20,7 +20,7 @@ const highlights = [
 
 export function AuthLayout({ eyebrow, title, subtitle, children, footer, topRight }: AuthLayoutProps) {
   return (
-    <div className="grid min-h-screen bg-bg lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+    <div className="grid min-h-dvh bg-bg lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#0b1730] p-12 text-white lg:flex xl:p-16">
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.07]"
@@ -60,17 +60,17 @@ export function AuthLayout({ eyebrow, title, subtitle, children, footer, topRigh
         <p className="relative text-xs text-slate-400">© {new Date().getFullYear()} QFS World Vaults</p>
       </aside>
 
-      <main className="flex min-h-screen flex-col">
-        <header className="flex items-center justify-between px-5 py-5 sm:px-8 lg:px-12">
-          <Link to="/marketing" className="flex items-center gap-2.5 lg:hidden">
-            <BrandMark className="h-8 w-8" />
+      <main className="flex min-h-dvh flex-col">
+        <header className="flex items-center justify-between px-5 pb-2 pt-4 sm:px-8 sm:pt-6 lg:px-12 lg:py-5">
+          <Link to="/marketing" className="flex shrink-0 items-center gap-2.5 whitespace-nowrap lg:hidden">
+            <BrandMark className="h-8 w-8 shrink-0" />
             <span className="text-[15px] font-semibold tracking-tight text-ink">QFS World Vaults</span>
           </Link>
           <div className="hidden lg:block" />
-          {topRight}
+          {topRight && <div className="hidden shrink-0 lg:block">{topRight}</div>}
         </header>
 
-        <div className="flex flex-1 items-center justify-center px-5 pb-14 pt-2 sm:px-8">
+        <div className="flex flex-1 items-start justify-center px-5 pb-12 pt-4 sm:px-8 sm:pt-6 lg:items-center lg:px-12 lg:pb-14 lg:pt-2">
           <div className="w-full max-w-[420px]">
             {eyebrow && (
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">{eyebrow}</p>
