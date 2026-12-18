@@ -68,7 +68,7 @@ interface AppContextType {
   livePrices: Record<string, number>;
   passcodeVerified: boolean;
   setPasscodeVerified: (v: boolean) => void;
-  login: (email: string, password: string) => Promise<User | null>;
+  login: (email: string, password: string) => Promise<User>;
   logout: () => void;
   setPasscode: (passcode: string) => Promise<boolean>;
   verifyPasscode: (passcode: string) => Promise<boolean>;
@@ -180,14 +180,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const fetchLivePrices = async () => {
     try {
-      const res = await axios.get(`${API_URL}/user/prices`);
-      setLivePrices(res.data);
+      const res = await axios.get(`${API_URL}/user/prices`, { timeout: 15000 });
+      if (res.data && typeof res.data === 'object' && !Array.isArray(res.data) && Object.keys(res.data).length > 0) {
+        setLivePrices(res.data);
+      }
     } catch (err) { console.error(err); }
   };
 
-  const login = async (email: string, password: string): Promise<User | null> => {
+  const login = async (email: string, password: string): Promise<User> => {
+    let res;
     try {
-      const res = await axios.post(`${API_URL}/auth/login`, { email, password });
+      res = await axios.post(`${API_URL}/auth/login`, { email: email.trim(), password });
+    } catch (err: any) {
+      const status = err?.response?.status;
+      const serverError = err?.response?.data?.error;
+      console.error('Login failed:', serverError || err?.message);
+      if (!err?.response) {
+        throw new Error('Could not reach the server. Check your internet connection and try again.');
+      }
+      if (status === 401) {
+        throw new Error(serverError === 'Email not verified'
+          ? 'Your email is not verified yet. Verify it first, then sign in.'
+          : 'Invalid email or password.');
+      }
+      if (status === 429) {
+        throw new Error(serverError || 'Too many attempts. Please wait a minute and try again.');
+      }
+      throw new Error(serverError || 'Server error. Please try again.');
+    }
+
+    try {
       const newToken = res.data.token;
       localStorage.setItem('token', newToken);
       axios.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
@@ -202,8 +224,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       fetchLivePrices();
       return loggedInUser;
     } catch (err: any) {
-      console.error('Login failed:', err?.response?.data || err?.message);
-      return null;
+      console.error('Load account after login failed:', err?.response?.data || err?.message);
+      localStorage.removeItem('token');
+      delete axios.defaults.headers.common['Authorization'];
+      setToken(null);
+      throw new Error('Signed in, but could not load your account. Please try again.');
     }
   };
 

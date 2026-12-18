@@ -33,7 +33,11 @@ export function CryptoRatesWidget() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchLivePrices();
+    let active = true;
+    fetchLivePrices().finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {

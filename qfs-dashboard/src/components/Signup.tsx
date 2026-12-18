@@ -138,7 +138,7 @@ export default function Signup() {
       await login(email, password);
       navigate(user.role === 'admin' ? '/admin' : '/');
     } catch (err: any) {
-      setVerifyError(err.response?.data?.error || 'Invalid or expired code.');
+      setVerifyError(err?.response?.data?.error || err?.message || 'Invalid or expired code.');
     } finally {
       setVerifyLoading(false);
     }

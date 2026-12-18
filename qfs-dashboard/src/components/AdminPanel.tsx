@@ -36,6 +36,14 @@ const formatAssetAmount = (asset: string, amount: number) => (
     : `${Number(amount || 0).toLocaleString('en-US', { maximumFractionDigits: 8 })} ${asset}`
 );
 
+const getHeldAssets = (u: any): [string, number][] =>
+  Object.entries(u?.assets || {})
+    .map(([asset, amount]) => [asset, Number(amount)] as [string, number])
+    .filter(([, amount]) => Number.isFinite(amount) && amount > 0);
+
+const holdingsText = (u: any) =>
+  getHeldAssets(u).map(([asset, amount]) => formatAssetAmount(asset, amount)).join(' · ');
+
 /* ============================================================
    DESIGN TOKENS — BLUE THEME
    ============================================================ */
@@ -682,6 +690,9 @@ export function AdminPanel() {
                           <div className="flex-1 min-w-0">
                             <p className="text-[13px] font-bold truncate" style={{ color: C.text }}>{u.fullName || 'No name'}</p>
                             <p className="text-[11px] truncate" style={{ color: C.muted }}>{u.email}</p>
+                            {holdingsText(u) && (
+                              <p className="mt-0.5 truncate text-[10px] font-bold" style={{ color: C.teal }}>{holdingsText(u)}</p>
+                            )}
                           </div>
                           <span className="text-[13px] font-extrabold tabular-nums shrink-0" style={{ color: C.text }}>${(u.balance || 0).toFixed(2)}</span>
                         </div>
@@ -717,20 +728,35 @@ export function AdminPanel() {
                 </select>
 
                 {selectedUser && (
-                  <div className="flex items-center gap-3 p-3.5 rounded-2xl mb-3" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
-                    <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-extrabold shrink-0" style={{ backgroundColor: C.teal, color: C.white }}>
-                      {(selectedUser.fullName || selectedUser.email || '?')[0].toUpperCase()}
+                  <div className="p-3.5 rounded-2xl mb-3" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-extrabold shrink-0" style={{ backgroundColor: C.teal, color: C.white }}>
+                        {(selectedUser.fullName || selectedUser.email || '?')[0].toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-bold truncate" style={{ color: C.text }}>{selectedUser.fullName || 'No name'}</p>
+                        <p className="text-[11px] truncate" style={{ color: C.muted }}>{selectedUser.email}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-sm font-extrabold tabular-nums" style={{ color: C.text }}>${(selectedUser.balance || 0).toFixed(2)}</p>
+                        <p className="text-[10px] font-bold" style={{ color: selectedUser.kycCompleted ? C.green : C.muted }}>
+                          {selectedUser.kycCompleted ? 'KYC ✓' : 'No KYC'}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold truncate" style={{ color: C.text }}>{selectedUser.fullName || 'No name'}</p>
-                      <p className="text-[11px] truncate" style={{ color: C.muted }}>{selectedUser.email}</p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="text-sm font-extrabold tabular-nums" style={{ color: C.text }}>${(selectedUser.balance || 0).toFixed(2)}</p>
-                      <p className="text-[10px] font-bold" style={{ color: selectedUser.kycCompleted ? C.green : C.muted }}>
-                        {selectedUser.kycCompleted ? 'KYC ✓' : 'No KYC'}
-                      </p>
-                    </div>
+                    {getHeldAssets(selectedUser).length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5 border-t pt-3" style={{ borderColor: C.border }}>
+                        {getHeldAssets(selectedUser).map(([asset, amount]) => (
+                          <span
+                            key={asset}
+                            className="inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-extrabold tabular-nums"
+                            style={{ backgroundColor: C.teal + '10', color: C.teal }}
+                          >
+                            {formatAssetAmount(asset, amount)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -832,6 +858,9 @@ export function AdminPanel() {
                           <div className="flex-1 min-w-0">
                             <p className="text-[13px] font-bold truncate" style={{ color: C.text }}>{u.fullName || 'No name'}</p>
                             <p className="text-[11px] truncate" style={{ color: C.muted }}>{u.email}</p>
+                            {holdingsText(u) && (
+                              <p className="mt-0.5 truncate text-[10px] font-bold" style={{ color: C.teal }}>{holdingsText(u)}</p>
+                            )}
                           </div>
                           <div className="text-right shrink-0 mr-1">
                             <p className="text-[13px] font-extrabold tabular-nums" style={{ color: C.text }}>${(u.balance || 0).toFixed(2)}</p>

@@ -53,11 +53,12 @@ export function Dashboard() {
   const [showCards, setShowCards] = useState(false);
   const [showPromo, setShowPromo] = useState(true);
   const [hideBalances, setHideBalances] = useState(false);
+  const [pricesLoading, setPricesLoading] = useState(true);
   const [stakeSummary, setStakeSummary] = useState({ count: 0, totalValue: 0, assetCount: 0 });
 
   useEffect(() => {
     if (user) fetchUser();
-    fetchLivePrices();
+    fetchLivePrices().finally(() => setPricesLoading(false));
   }, []);
 
   useEffect(() => {
@@ -261,7 +262,9 @@ export function Dashboard() {
 
           <div className="mt-3 divide-y divide-line">
             {watchlist.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted">Market prices are loading...</p>
+              <p className="py-6 text-center text-sm text-muted">
+                {pricesLoading ? 'Market prices are loading...' : 'Market prices are unavailable right now.'}
+              </p>
             ) : (
               watchlist.map(symbol => (
                 <button

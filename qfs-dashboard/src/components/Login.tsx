@@ -25,17 +25,19 @@ export default function Login() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!email || !password) {
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !password) {
       setErrorMsg('Please enter both your email and password.');
       return;
     }
     setIsLoading(true);
 
-    const loggedInUser = await login(email, password);
-    if (loggedInUser) {
+    try {
+      const loggedInUser = await login(cleanEmail, password);
       navigate(loggedInUser.role === 'admin' ? '/admin' : '/');
-    } else {
-      setErrorMsg('Invalid credentials, or your email has not been verified yet.');
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Sign in failed. Please try again.');
+    } finally {
       setIsLoading(false);
     }
   };
