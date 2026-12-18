@@ -117,7 +117,7 @@ export function MainLayout() {
         )}
 
         <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-7xl px-4 pb-24 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
+          <div className={`mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8 ${activeView === 'dashboard' ? 'pb-40' : 'pb-24'}`}>
             {renderView()}
           </div>
         </main>
@@ -136,7 +136,7 @@ export function MainLayout() {
         <WalletBackupModal onClose={() => setShowWalletBackup(false)} />
       </Modal>
 
-      <ChatWidget />
+      <ChatWidget raised={activeView === 'dashboard'} />
     </div>
   );
 }

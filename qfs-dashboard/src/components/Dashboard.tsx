@@ -161,7 +161,7 @@ export function Dashboard() {
           </div>
         </div>
 
-        <PortfolioPerformance total={totalPortfolioValue} hideValues={hideBalances} />
+        <PortfolioPerformance hideValues={hideBalances} />
 
         {showPromo && (
           <div className="relative mt-7 overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-[0_20px_45px_-38px_rgba(0,0,0,0.5)]">
@@ -296,27 +296,30 @@ export function Dashboard() {
             )}
           </div>
         </div>
-
-        <div className="mt-7 border-t border-line pt-6">
-          <div className="grid grid-cols-5 gap-2">
-            {moreActions.map(action => {
-              const Icon = action.icon;
-              return (
-                <button
-                  key={action.id}
-                  onClick={() => handleActionClick(action.id)}
-                  className="flex flex-col items-center gap-2 rounded-xl py-2 text-ink/70 transition-colors hover:bg-surface2 hover:text-ink"
-                >
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface2 text-ink">
-                    <Icon size={18} />
-                  </span>
-                  <span className="text-[11px] font-medium">{action.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </div>
+
+      <nav
+        aria-label="Quick actions"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur lg:left-[260px]"
+      >
+        <div className="mx-auto grid w-full max-w-3xl grid-cols-5 gap-1 px-2 py-2 sm:px-4">
+          {moreActions.map(action => {
+            const Icon = action.icon;
+            return (
+              <button
+                key={action.id}
+                onClick={() => handleActionClick(action.id)}
+                className="flex flex-col items-center gap-1.5 rounded-xl px-1 py-1.5 text-ink/70 transition-colors hover:bg-surface2 hover:text-ink"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-surface2 text-ink">
+                  <Icon size={17} />
+                </span>
+                <span className="text-[10px] font-medium sm:text-[11px]">{action.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       <Modal isOpen={showBuyCrypto} onClose={() => setShowBuyCrypto(false)} title="Buy Cryptocurrency"><BuyCryptoModal onClose={() => setShowBuyCrypto(false)} /></Modal>
       <Modal isOpen={showConnectWallet} onClose={() => setShowConnectWallet(false)} title="Connect Wallet"><ConnectWalletModal onClose={() => setShowConnectWallet(false)} /></Modal>

@@ -13,7 +13,7 @@ interface Message {
   edited?: boolean;
 }
 
-export function ChatWidget() {
+export function ChatWidget({ raised = false }: { raised?: boolean }) {
   const { user, token } = useApp();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -109,7 +109,7 @@ export function ChatWidget() {
       {!open && (
         <button
           onClick={() => setOpen(true)}
-          className="fixed bottom-6 right-6 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-lg transition-transform hover:scale-105 dark:text-[#0a0b0d]"
+          className={`fixed ${raised ? 'bottom-24' : 'bottom-6'} right-6 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-lg transition-transform hover:scale-105 dark:text-[#0a0b0d]`}
           aria-label="Open chat"
         >
           <MessageCircle size={21} />
